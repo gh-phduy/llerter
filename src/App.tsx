@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import JSZip from 'jszip';
+import ZaloSaveView, { type PreparedInvitation } from './ZaloSaveView';
 import {
   Check,
   ChevronLeft,
@@ -57,6 +58,8 @@ interface StatusNotice {
 }
 
 export default function App() {
+  const isZaloTest = window.location.pathname.replace(/\/+$/, '') === '/zalo-test';
+  const [zaloInvitation, setZaloInvitation] = useState<PreparedInvitation | null>(null);
   const [mode, setMode] = useState<Mode>('single');
 
   // Single mode state
@@ -188,6 +191,18 @@ export default function App() {
   const handleDownloadSingle = async () => {
     setBusy(true);
     try {
+      // Isolated trial: never hand a blob download to the Zalo WebView.
+      if (isZaloTest) {
+        const blob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        setZaloInvitation({ blob, dataUrl, filename: buildDownloadFilename(activePayload, 'jpg') });
+        return;
+      }
       // iPhone/iPad: mở thẳng bảng hệ thống iOS để bấm 1 chạm "Lưu hình ảnh" vào Thư viện ảnh
       if (isIOS) {
         const jpgName = buildDownloadFilename(activePayload, 'jpg');
@@ -355,6 +370,11 @@ export default function App() {
   );
 
   return (
+    <>
+    {zaloInvitation && (
+      <ZaloSaveView invitation={zaloInvitation} onClose={() => setZaloInvitation(null)} />
+    )}
+    <div hidden={Boolean(zaloInvitation)}>
     <div className="app-shell">
       <header className="app-header">
         <div className="brand-wrap">
@@ -403,6 +423,12 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {isZaloTest && (
+        <p className="zalo-test-banner" role="status">
+          Bản thử lưu ảnh trong Zalo · Bấm Tải Thiệp Mời, sau đó nhấn giữ ảnh thiệp để lưu.
+        </p>
+      )}
 
       <main className="workspace-grid">
         {/* LEFT: CONTROL STUDIO */}
@@ -802,5 +828,7 @@ export default function App() {
         </div>
       )}
     </div>
+    </div>
+    </>
   );
 }

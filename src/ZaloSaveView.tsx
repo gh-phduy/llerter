@@ -1,0 +1,77 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, Share2 } from 'lucide-react';
+import { canNativeShareFile } from './lib/renderInvitation';
+import './zalo-save.css';
+
+export interface PreparedInvitation {
+  blob: Blob;
+  dataUrl: string;
+  filename: string;
+}
+
+export default function ZaloSaveView({ invitation, onClose }: {
+  invitation: PreparedInvitation;
+  onClose: () => void;
+}) {
+  const backRef = useRef<HTMLButtonElement>(null);
+  const [sharing, setSharing] = useState(false);
+  const [message, setMessage] = useState('');
+  const file = useMemo(() => new File([invitation.blob], invitation.filename, {
+    type: 'image/jpeg',
+  }), [invitation]);
+  const canShare = canNativeShareFile(file);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    const previousScroll = window.scrollY;
+    window.scrollTo(0, 0);
+    backRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') backRef.current?.click();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+      window.scrollTo(0, previousScroll);
+    };
+  }, []);
+
+  // The file is prepared before this click so native share keeps user activation.
+  const share = async () => {
+    setSharing(true);
+    setMessage('');
+    try {
+      await navigator.share({ files: [file], title: 'Thư mời Đại hội ACTA 2026' });
+      setMessage('Đã chuyển ảnh tới mục bạn chọn. Hãy kiểm tra nơi lưu ảnh.');
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setMessage('Không mở được bảng chia sẻ. Hãy nhấn giữ ảnh bên dưới để lưu.');
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  return (
+    <main className="zalo-save-page" aria-label="Lưu ảnh thiệp mời">
+      <div className="zalo-save-controls">
+        <button ref={backRef} type="button" className="btn btn-ghost" onClick={onClose}>
+          <ChevronLeft size={18} /> Quay lại chỉnh thiệp
+        </button>
+        <h1>Lưu ảnh thiệp mời</h1>
+        <p>Nhấn giữ vào <strong>ảnh thiệp bên dưới</strong>, chọn <strong>Lưu ảnh</strong> hoặc <strong>Tải hình ảnh</strong>.</p>
+        <p>Nếu Zalo không hiện mục lưu ảnh: bấm menu ⋮ hoặc … ở góc trên → Mở bằng trình duyệt, rồi bấm Tải Thiệp Mời lại.</p>
+        {canShare && (
+          <button type="button" className="btn btn-secondary" onClick={share} disabled={sharing}>
+            <Share2 size={18} /> {sharing ? 'Đang chia sẻ...' : 'Mở bảng chia sẻ ảnh'}
+          </button>
+        )}
+        {message && <p role="status">{message}</p>}
+      </div>
+      {/* A real JPEG image, not the canvas, page screenshot or a download link. */}
+      <img className="zalo-save-image" src={invitation.dataUrl}
+        width={1368} height={2048} alt="Thiệp mời ACTA 2026 đã tạo — nhấn giữ để lưu ảnh" />
+    </main>
+  );
+}
