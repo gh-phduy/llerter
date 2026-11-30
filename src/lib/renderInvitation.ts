@@ -31,23 +31,61 @@ export function loadTemplateImage(): Promise<HTMLImageElement> {
   return cachedTemplatePromise;
 }
 
-export function formatRecipientLine(honorific: string, name: string): string {
+const KNOWN_HONORIFIC_PREFIXES = [
+  'Quý Đối tác',
+  'Ông/Bà',
+  'Ông',
+  'Bà',
+  'Anh',
+  'Chị',
+  'Cô',
+  'Chú',
+] as const;
+
+export function splitRecipientParts(
+  honorific: string,
+  name: string,
+): { honorificLine: string; mainName: string } {
   const cleanName = name.trim();
   const cleanHon = honorific.trim();
 
   if (!cleanName) {
-    return cleanHon || 'Ông/Bà';
+    return {
+      honorificLine: '',
+      mainName: cleanHon && cleanHon !== 'Tự do' ? cleanHon : 'Ông/Bà',
+    };
   }
-  if (!cleanHon || cleanHon === 'Tự do') {
-    return cleanName;
+
+  // Nếu chọn danh xưng rõ ràng (Ông, Bà, Anh, Chị, Ông/Bà, Quý Đối tác)
+  if (cleanHon && cleanHon !== 'Tự do') {
+    const lowerName = cleanName.toLowerCase();
+    const lowerHon = cleanHon.toLowerCase();
+    // Tránh lặp nếu người dùng gõ kèm danh xưng trong ô tên
+    const strippedName = lowerName.startsWith(`${lowerHon} `)
+      ? cleanName.slice(cleanHon.length).trim()
+      : cleanName;
+    return {
+      honorificLine: cleanHon,
+      mainName: strippedName || cleanName,
+    };
   }
-  // Tránh lặp lại danh xưng nếu người dùng đã gõ sẵn (vd: chọn "Ông" và gõ "Ông Nguyễn Văn A")
-  const lowerName = cleanName.toLowerCase();
-  const lowerHon = cleanHon.toLowerCase();
-  if (lowerName.startsWith(`${lowerHon} `)) {
-    return cleanName;
+
+  // Chế độ "Tự do" hoặc Batch: tự nhận diện danh xưng ở đầu dòng để tách lên hàng nhỏ
+  for (const prefix of KNOWN_HONORIFIC_PREFIXES) {
+    if (cleanName.toLowerCase().startsWith(`${prefix.toLowerCase()} `)) {
+      const rest = cleanName.slice(prefix.length).trim();
+      if (rest) {
+        return { honorificLine: prefix, mainName: rest };
+      }
+    }
   }
-  return `${cleanHon} ${cleanName}`;
+
+  return { honorificLine: '', mainName: cleanName };
+}
+
+export function formatRecipientLine(honorific: string, name: string): string {
+  const { honorificLine, mainName } = splitRecipientParts(honorific, name);
+  return honorificLine ? `${honorificLine} ${mainName}` : mainName;
 }
 
 export function formatInviterLines(inviterRole: string, inviterName: string): [string, string] {
@@ -141,12 +179,18 @@ export async function renderInvitationToCanvas(
   const scriptFont = `'Great Vibes', cursive`;
 
   // 1. "——— TRÂN TRỌNG KÍNH MỜI ———" (font chữ không chân chuẩn in hoa gọn gàng như mẫu)
-  const salY = 898;
+  const { honorificLine, mainName } = splitRecipientParts(
+    payload.recipientHonorific,
+    payload.recipientName,
+  );
+  const hasHonorific = Boolean(honorificLine);
+
+  const salY = hasHonorific ? 880 : 898;
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0B1A3D';
-  ctx.font = `700 27px ${sansFont}`;
-  const salWidth = drawTrackedText(ctx, 'TRÂN TRỌNG KÍNH MỜI', cx, salY, 4.2);
+  ctx.font = `700 26px ${sansFont}`;
+  const salWidth = drawTrackedText(ctx, 'TRÂN TRỌNG KÍNH MỜI', cx, salY, 4.0);
   ctx.restore();
 
   const salLineGap = 28;
@@ -168,20 +212,37 @@ export async function renderInvitationToCanvas(
   ctx.fillStyle = salGradR;
   ctx.fillRect(salRightStart, salY - 1.3, salLineLen, 2.6);
 
-  // 2. Tên người nhận viết tay cách điệu (Great Vibes) như mẫu "Ông Phùng Quang Long"
-  const recipientLine = formatRecipientLine(payload.recipientHonorific, payload.recipientName);
-  const recipientSize = fitTextSize(ctx, recipientLine, 400, scriptFont, 102, 54, 1140);
+  // 1b. Danh xưng nhỏ ngay dưới "TRÂN TRỌNG KÍNH MỜI", cùng font không chân in hoa gọn gàng
+  if (hasHonorific) {
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#0B1A3D';
+    ctx.font = `700 20px ${sansFont}`;
+    drawTrackedText(ctx, honorificLine.toUpperCase(), cx, 916, 3.2);
+    ctx.restore();
+  }
+
+  // 2. Tên người nhận viết tay cách điệu (Great Vibes)
+  const recipientSize = fitTextSize(
+    ctx,
+    mainName,
+    400,
+    scriptFont,
+    hasHonorific ? 94 : 102,
+    54,
+    1140,
+  );
 
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0B1A3D';
   ctx.font = `400 ${recipientSize}px ${scriptFont}`;
-  ctx.fillText(recipientLine, cx, 976);
+  ctx.fillText(mainName, cx, hasHonorific ? 986 : 976);
   ctx.restore();
 
   // 3. Đường kẻ mảnh vàng kèm hình thoi ở giữa (———————— ◆ ————————)
-  const diaY = 1040;
+  const diaY = 1048;
   const diaHalfSpan = 380;
   const diaGap = 22;
 
