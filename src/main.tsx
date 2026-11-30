@@ -6,6 +6,6 @@ import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {window.location.pathname.replace(/\/+$/, '') === '/open-browser' ? <BrowserGate /> : <App />}
+    {['', '/open-browser'].includes(window.location.pathname.replace(/\/+$/, '')) ? <BrowserGate /> : <App />}
   </StrictMode>,
 );
