@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { ArrowUpRight, Check, Copy, ExternalLink, MoreHorizontal, MoreVertical } from 'lucide-react';
+import { useRef, useState, type MouseEvent } from 'react';
+import { ArrowUpRight, ChevronDown, Check, Copy, ExternalLink, MoreHorizontal, MoreVertical } from 'lucide-react';
 import App from './App';
 import { isIOSBrowser } from './lib/renderInvitation';
 import './browser-gate.css';
@@ -19,9 +19,12 @@ export default function BrowserGate() {
   const target = new URL('/', window.location.origin);
   const intent = `intent://${target.host}${target.pathname}#Intent;scheme=${target.protocol.slice(0, -1)};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(target.href)};end`;
   const chromeUrl = ios ? target.href.replace(/^https:/, 'googlechromes:').replace(/^http:/, 'googlechrome:') : intent;
-  const showGuide = () => {
+  // Experimental Safari scheme: support depends on iOS and the host app.
+  // Only HTTPS is supported; local HTTP previews keep the guide action.
+  const safariUrl = target.protocol === 'https:' ? target.href.replace(/^https:/, 'x-safari-https:') : null;
+  const showGuide = (event: MouseEvent<HTMLButtonElement>) => {
     guideRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
-    guideRef.current?.focus({ preventScroll: true });
+    if (event.detail === 0) guideRef.current?.focus({ preventScroll: true });
   };
   const copyLink = async () => {
     try {
@@ -44,14 +47,18 @@ export default function BrowserGate() {
         <div className="gate-context"><ExternalLink size={16} aria-hidden="true" /> Tiếp tục trong trình duyệt</div>
         <h1 id="gate-title">Mở trình duyệt,<br />nhận thiệp trọn vẹn.</h1>
         <p className="gate-description">Zalo có thể hạn chế tải ảnh. Mở trang bằng {android ? 'Chrome' : 'Safari hoặc Chrome'} để tạo và lưu thiệp mời về máy.</p>
-        {ios && <button type="button" className="gate-primary gate-safari" onClick={showGuide}>
-          Mở Safari qua menu Zalo <ArrowUpRight size={22} aria-hidden="true" />
+        {ios && safariUrl && <a className="gate-primary" href={safariUrl} onClick={() => setAttempted(true)}>
+          Mở bằng Safari <ArrowUpRight size={22} aria-hidden="true" />
+        </a>}
+        {ios && !safariUrl && <button type="button" className="gate-primary gate-safari" onClick={showGuide}>
+          Xem cách mở Safari <ChevronDown size={22} aria-hidden="true" />
         </button>}
+        {ios && <p className="gate-feedback">Nếu Safari không mở, bấm dấu … trên thanh Zalo ở góc trên bên phải → mở bằng trình duyệt.</p>}
         {(android || ios) && <a className={ios ? 'gate-copy' : 'gate-primary'} href={chromeUrl} onClick={() => setAttempted(true)}>
           Mở bằng Chrome <ArrowUpRight size={22} aria-hidden="true" />
         </a>}
         {ios && <p className="gate-feedback">Nút Chrome dùng khi máy đã cài Chrome. Zalo có thể yêu cầu xác nhận mở ứng dụng.</p>}
-        {!android && !ios && <button type="button" className="gate-primary gate-safari" onClick={showGuide}>Cách mở trình duyệt <ArrowUpRight size={22} aria-hidden="true" /></button>}
+        {!android && !ios && <button type="button" className="gate-primary gate-safari" onClick={showGuide}>Cách mở trình duyệt <ChevronDown size={22} aria-hidden="true" /></button>}
         {attempted && <p className="gate-feedback" role="status">Nếu bạn vẫn ở đây, hãy mở bằng menu Zalo theo hướng dẫn bên dưới.</p>}
         <div className="gate-guide">
           <h2 ref={guideRef} tabIndex={-1}>{android ? 'Không mở được Chrome?' : 'Mở bằng menu Zalo'}</h2>

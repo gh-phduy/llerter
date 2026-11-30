@@ -14,7 +14,7 @@
 .gate-primary:hover { background:#ffe499; }
 .gate-safari { width:100%; border:0; font-family:inherit; cursor:pointer; text-align:left; }
 .gate-copy { text-decoration:none; }
-.gate-guide h2:focus { outline:2px solid #ffe499; outline-offset:6px; }
+.gate-guide h2:focus-visible { outline:2px solid #ffe499; outline-offset:6px; }
 .gate-guide { margin-top:26px; padding-top:22px; border-top:1px solid #51432d; }
 .gate-guide h2 { font-size:16px; margin-bottom:18px; font-weight:650; }
 .gate-guide ol { list-style:none; display:grid; gap:16px; }
