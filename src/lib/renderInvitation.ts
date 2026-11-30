@@ -282,18 +282,36 @@ export async function renderInvitationToCanvas(
   ctx.restore();
 }
 
-export async function renderInvitationToBlob(payload: InvitationPayload): Promise<Blob> {
+export async function renderInvitationToBlob(
+  payload: InvitationPayload,
+  mimeType: 'image/png' | 'image/jpeg' = 'image/png',
+  quality = 0.95,
+): Promise<Blob> {
   const offscreen = document.createElement('canvas');
   await renderInvitationToCanvas(offscreen, payload);
   return new Promise<Blob>((resolve, reject) => {
-    offscreen.toBlob((blob) => {
-      if (blob) {
-        resolve(blob);
-      } else {
-        reject(new Error('Không thể xuất file ảnh PNG.'));
-      }
-    }, 'image/png');
+    offscreen.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Không thể xuất file ảnh.'));
+        }
+      },
+      mimeType,
+      quality,
+    );
   });
+}
+
+export async function renderInvitationToDataUrl(
+  payload: InvitationPayload,
+  mimeType: 'image/jpeg' | 'image/png' = 'image/jpeg',
+  quality = 0.95,
+): Promise<string> {
+  const offscreen = document.createElement('canvas');
+  await renderInvitationToCanvas(offscreen, payload);
+  return offscreen.toDataURL(mimeType, quality);
 }
 
 export function slugifyVietnamese(input: string): string {
@@ -307,10 +325,13 @@ export function slugifyVietnamese(input: string): string {
     .slice(0, 60);
 }
 
-export function buildDownloadFilename(payload: InvitationPayload): string {
+export function buildDownloadFilename(
+  payload: InvitationPayload,
+  ext: 'png' | 'jpg' = 'png',
+): string {
   const recipient = formatRecipientLine(payload.recipientHonorific, payload.recipientName);
   const slug = slugifyVietnamese(recipient) || 'Khach-Moi';
-  return `Thiep-Moi-ACTA-2026-${slug}.png`;
+  return `Thiep-Moi-ACTA-2026-${slug}.${ext}`;
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -357,7 +378,7 @@ export async function shareOrPrepareMobileSave(
   filename: string,
   title: string,
 ): Promise<MobileSaveResult> {
-  const file = new File([blob], filename, { type: 'image/png' });
+  const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
   if (canNativeShareFile(file)) {
     try {
       await navigator.share({

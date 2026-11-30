@@ -28,6 +28,7 @@ import {
   isMobileBrowser,
   renderInvitationToBlob,
   renderInvitationToCanvas,
+  renderInvitationToDataUrl,
   shareOrPrepareMobileSave,
   triggerBlobDownload,
   type InvitationPayload,
@@ -94,20 +95,12 @@ export default function App() {
   const [batchProgress, setBatchProgress] = useState<string>('');
   const [notice, setNotice] = useState<StatusNotice | null>(null);
   const [mobileSaveModal, setMobileSaveModal] = useState<{
-    imageUrl: string;
+    dataUrl: string;
     filename: string;
     blob: Blob;
   } | null>(null);
 
   const isMobile = useMemo(() => isMobileBrowser(), []);
-
-  useEffect(() => {
-    return () => {
-      if (mobileSaveModal?.imageUrl) {
-        URL.revokeObjectURL(mobileSaveModal.imageUrl);
-      }
-    };
-  }, [mobileSaveModal]);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_INVITER_NAME_KEY, inviterName);
@@ -198,9 +191,11 @@ export default function App() {
       const blob = await renderInvitationToBlob(activePayload);
 
       if (isMobile) {
+        const jpgName = buildDownloadFilename(activePayload, 'jpg');
+        const jpgBlob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
         const result = await shareOrPrepareMobileSave(
-          blob,
-          filename,
+          jpgBlob,
+          jpgName,
           'Thư mời Đại hội ACTA 2026',
         );
         if (result === 'shared') {
@@ -214,9 +209,10 @@ export default function App() {
         if (result === 'cancelled') {
           return;
         }
-        // Fallback cho trình duyệt trong Zalo/FB không hỗ trợ Web Share File
-        const imageUrl = URL.createObjectURL(blob);
-        setMobileSaveModal({ imageUrl, filename, blob });
+        // Fallback cho trình duyệt trong Zalo/FB: dùng data:image/jpeg (KHÔNG dùng blob:)
+        // để nhấn giữ trên Android/iOS chỉ lưu ĐÚNG ảnh lá thiệp vào Thư viện ảnh
+        const dataUrl = await renderInvitationToDataUrl(activePayload, 'image/jpeg', 0.95);
+        setMobileSaveModal({ dataUrl, filename: jpgName, blob: jpgBlob });
         if (isSupabaseConfigured) {
           const logged = await logInvitation(activePayload, 'download');
           if (logged.ok) void loadHistory();
@@ -241,10 +237,12 @@ export default function App() {
   const handleOpenSaveImageModal = async () => {
     setBusy(true);
     try {
-      const filename = buildDownloadFilename(activePayload);
-      const blob = await renderInvitationToBlob(activePayload);
-      const imageUrl = URL.createObjectURL(blob);
-      setMobileSaveModal({ imageUrl, filename, blob });
+      const jpgName = buildDownloadFilename(activePayload, 'jpg');
+      const [jpgBlob, dataUrl] = await Promise.all([
+        renderInvitationToBlob(activePayload, 'image/jpeg', 0.95),
+        renderInvitationToDataUrl(activePayload, 'image/jpeg', 0.95),
+      ]);
+      setMobileSaveModal({ dataUrl, filename: jpgName, blob: jpgBlob });
     } catch {
       showTempNotice('error', 'Không thể tạo ảnh xem trước, vui lòng thử lại.');
     } finally {
@@ -800,7 +798,7 @@ export default function App() {
             </div>
             <div className="mobile-save-img-wrap">
               <img
-                src={mobileSaveModal.imageUrl}
+                src={mobileSaveModal.dataUrl}
                 alt="Thư mời Đại hội ACTA 2026"
                 className="mobile-save-img"
               />
@@ -812,8 +810,11 @@ export default function App() {
                 onClick={() => triggerBlobDownload(mobileSaveModal.blob, mobileSaveModal.filename)}
               >
                 <Download size={15} />
-                Hoặc tải file PNG về máy
+                Hoặc tải file ảnh về máy
               </button>
+              <p className="mobile-save-subtip">
+                Đang mở trong Zalo? Bấm <strong>⋮</strong> góc trên → <strong>Mở bằng trình duyệt</strong> (Chrome/Safari) để tải 1 chạm.
+              </p>
             </div>
           </div>
         </div>
