@@ -25,6 +25,7 @@ import {
   formatRecipientLine,
   renderInvitationToBlob,
   renderInvitationToCanvas,
+  triggerBlobDownload,
   type InvitationPayload,
 } from './lib/renderInvitation';
 import {
@@ -171,14 +172,10 @@ export default function App() {
   const handleDownloadSingle = async () => {
     setBusy(true);
     try {
+      const filename = buildDownloadFilename(activePayload);
       const blob = await renderInvitationToBlob(activePayload);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = buildDownloadFilename(activePayload);
-      a.click();
-      URL.revokeObjectURL(url);
-      showTempNotice('success', `Đã tải ảnh: ${buildDownloadFilename(activePayload)}`);
+      triggerBlobDownload(blob, filename);
+      showTempNotice('success', `Đã tải ảnh: ${filename}`);
 
       if (isSupabaseConfigured) {
         const logged = await logInvitation(activePayload, 'download');
@@ -238,12 +235,7 @@ export default function App() {
         setBatchProgress(`${i + 1} / ${batchNames.length}`);
       }
       const zipBlob = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(zipBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Bo-Thiep-Moi-ACTA-2026-${batchNames.length}-Khach.zip`;
-      a.click();
-      URL.revokeObjectURL(url);
+      triggerBlobDownload(zipBlob, `Bo-Thiep-Moi-ACTA-2026-${batchNames.length}-Khach.zip`);
       showTempNotice('success', `Đã xuất trọn bộ ${batchNames.length} thiệp mời (.zip)!`);
 
       if (isSupabaseConfigured) {

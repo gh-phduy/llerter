@@ -258,3 +258,16 @@ export function buildDownloadFilename(payload: InvitationPayload): string {
   const slug = slugifyVietnamese(recipient) || 'Khach-Moi';
   return `Thiep-Moi-ACTA-2026-${slug}.png`;
 }
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Delay revoking so Chrome/Safari download manager finishes reading large HD PNG/ZIP blobs
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
