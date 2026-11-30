@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import JSZip from 'jszip';
 import ZaloSaveView, { type PreparedInvitation } from './ZaloSaveView';
 import {
   Check,
@@ -7,9 +6,7 @@ import {
   ChevronRight,
   Copy,
   Download,
-  FileArchive,
   RotateCcw,
-  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -50,7 +47,8 @@ export default function App() {
     payload: InvitationPayload;
     invitation: PreparedInvitation;
   } | null>(null);
-  const [mode, setMode] = useState<Mode>('single');
+  // Batch mode is temporarily unavailable; keep the editor in single mode.
+  const [mode] = useState<Mode>('single');
 
   // Single mode state
   const [recipientHonorific, setRecipientHonorific] = useState<string>('Ông/Bà');
@@ -278,15 +276,16 @@ export default function App() {
     }
   };
 
-  const handleDownloadBatchZip = async () => {
+  const handleDownloadBatchImages = async () => {
+    if (busy) return;
     if (batchNames.length === 0) {
       showTempNotice('error', 'Vui lòng nhập ít nhất 1 tên người nhận.');
       return;
     }
     setBusy(true);
     setBatchProgress(`0 / ${batchNames.length}`);
+    let requested = 0;
     try {
-      const zip = new JSZip();
       for (let i = 0; i < batchNames.length; i++) {
         const entryPayload: InvitationPayload = {
           recipientHonorific: 'Tự do',
@@ -294,18 +293,20 @@ export default function App() {
           inviterRole: resolvedInviterRole,
           inviterName,
         };
-        const blob = await renderInvitationToBlob(entryPayload);
+        const ext = isMobile ? 'jpg' : 'png';
+        const blob = await renderInvitationToBlob(entryPayload, isMobile ? 'image/jpeg' : 'image/png');
         const indexPrefix = String(i + 1).padStart(2, '0');
-        const baseName = buildDownloadFilename(entryPayload);
-        zip.file(`${indexPrefix}-${baseName}`, blob);
+        const baseName = buildDownloadFilename(entryPayload, ext);
+        triggerBlobDownload(blob, `${indexPrefix}-${baseName}`);
+        requested++;
         setBatchProgress(`${i + 1} / ${batchNames.length}`);
+        // Space file requests so the browser download manager can process them.
+        if (i < batchNames.length - 1) await new Promise<void>((resolve) => window.setTimeout(resolve, 500));
       }
-      const zipBlob = await zip.generateAsync({ type: 'blob' });
-      triggerBlobDownload(zipBlob, `Bo-Thiep-Moi-ACTA-2026-${batchNames.length}-Khach.zip`);
-      showTempNotice('success', `Đã xuất trọn bộ ${batchNames.length} thiệp mời (.zip)!`);
+      showTempNotice('success', `Đã gửi yêu cầu tải ${requested} ảnh thiệp. Kiểm tra mục Tải xuống của trình duyệt.`);
 
     } catch {
-      showTempNotice('error', 'Có lỗi khi đóng gói file ZIP, vui lòng thử lại.');
+      showTempNotice('error', `Đã gửi yêu cầu tải ${requested}/${batchNames.length} ảnh trước khi gặp lỗi. Kiểm tra mục Tải xuống rồi thử lại.`);
     } finally {
       setBusy(false);
       setBatchProgress('');
@@ -339,28 +340,7 @@ export default function App() {
       <header className="app-header">
         <h1 className="brand-title">Bộ tạo thiệp mời <span>ACTA</span></h1>
 
-        <div className="mode-tabs" role="tablist" aria-label="Chế độ tạo thiệp">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'single'}
-            className={`mode-tab ${mode === 'single' ? 'active' : ''}`}
-            onClick={() => setMode('single')}
-          >
-            <UserCheck size={15} />
-            Tạo 1 thiệp
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'batch'}
-            className={`mode-tab ${mode === 'batch' ? 'active' : ''}`}
-            onClick={() => setMode('batch')}
-          >
-            <Users size={15} />
-            Tạo hàng loạt
-          </button>
-        </div>
+
       </header>
 
       {isZaloTest && (
@@ -431,7 +411,7 @@ export default function App() {
                   <div className="field-group">
                     <label className="field-label" htmlFor="batch-names-input">
                       <span>Nhập danh sách tên (kèm danh xưng)</span>
-                      <span className="field-hint">Tự xuất file .zip</span>
+                      <span className="field-hint">Mỗi dòng một ảnh thiệp</span>
                     </label>
                     <textarea
                       id="batch-names-input"
@@ -548,14 +528,15 @@ export default function App() {
                     <button
                       type="button"
                       className="btn btn-primary"
-                      onClick={handleDownloadBatchZip}
+                      onClick={handleDownloadBatchImages}
                       disabled={busy || !templateReady || batchNames.length === 0}
                     >
-                      <FileArchive size={17} />
+                      <Download size={17} />
                       {busy
-                        ? `Đang tạo thiệp (${batchProgress})...`
-                        : `Xuất trọn bộ ${batchNames.length} thiệp (.ZIP)`}
+                        ? `Đang tải ảnh (${batchProgress})...`
+                        : `Tải ${batchNames.length} ảnh thiệp về máy`}
                     </button>
+                    <p className="field-hint">Nếu trình duyệt hỏi tải nhiều tệp, chọn Cho phép để nhận đủ ảnh.</p>
                     <button
                       type="button"
                       className="btn btn-secondary"
