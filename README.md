@@ -27,7 +27,15 @@ Mở trình duyệt tại: `http://localhost:3005`
 - Cần kiểm tra trên Zalo Android và iOS thật: tên người nhận/người mời đúng, ảnh lưu là toàn bộ thiệp (không phải ảnh chụp giao diện), độ phân giải đúng, quay lại giữ thông tin. Kiểm tra cả việc hủy chia sẻ và mở bằng Chrome/Safari khi Zalo không có menu lưu ảnh.
 - Đường dẫn thử trên website chỉ có sau khi triển khai phiên bản này. Build local thành công chưa xác nhận khả năng lưu ảnh của Zalo.
 
-## Build sản phẩm (Static)
+## Hai phương án thử bổ sung
+
+- `/zalo-download/`: chuẩn bị JPEG rồi submit form POST tới `/api/invitation-download`. Pages Function trả nguyên bytes ảnh bằng `Content-Disposition: attachment`; không dùng blob URL và không lưu ảnh vào database/storage. Zalo vẫn có thể không hỗ trợ tải response POST; cần thử trên máy thật. Ảnh tải xuống không đồng nghĩa tự vào thư viện ảnh.
+- `/open-browser/`: nhận diện Zalo/Android WebView bằng user agent và chặn form tạo thiệp trong ứng dụng. Android có link Intent mở Chrome; nếu bị chặn hoặc không có Chrome thì dùng menu mở ngoài/copy link. Trình duyệt ngoài dùng luồng tải gốc. Nhận diện user agent không tuyệt đối, không thể buộc hệ điều hành mở app khi host chặn.
+- API cần Cloudflare Pages Functions (thư mục `functions/` ở root repo); Git integration sẽ build cùng site. Vite `yarn dev` chỉ phục vụ frontend, không chạy API này. Không triển khai riêng `dist` bằng cách bỏ qua Functions.
+- Kiểm tra handler: `node --test tests/invitation-download.test.js`. Sau deploy kiểm tra POST trả JPEG attachment; GET API phải trả 405 (không phải HTML SPA).
+- Trên Zalo Android/iOS: thử tải đúng tên, đổi tên rồi tải lại, kiểm tra ảnh không phải screenshot; thử route mở ngoài, Chrome không được cài/chặn Intent, và đường `/` cũ.
+
+## Build sản phẩm
 
 ```bash
 yarn build

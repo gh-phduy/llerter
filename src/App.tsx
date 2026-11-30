@@ -59,6 +59,7 @@ interface StatusNotice {
 
 export default function App() {
   const isZaloTest = window.location.pathname.replace(/\/+$/, '') === '/zalo-test';
+  const isHttpDownload = window.location.pathname.replace(/\/+$/, '') === '/zalo-download';
   const [zaloInvitation, setZaloInvitation] = useState<PreparedInvitation | null>(null);
   const [preparedZalo, setPreparedZalo] = useState<{
     payload: InvitationPayload;
@@ -166,7 +167,7 @@ export default function App() {
   // Prepare before the click: awaiting canvas rendering in the click handler can
   // expire the user activation required by the native share sheet.
   useEffect(() => {
-    if (!isZaloTest || mode !== 'single') return;
+    if ((!isZaloTest && !isHttpDownload) || mode !== 'single') return;
     let cancelled = false;
     const prepare = async () => {
       try {
@@ -186,7 +187,7 @@ export default function App() {
     };
     void prepare();
     return () => { cancelled = true; };
-  }, [activePayload, isZaloTest, mode]);
+  }, [activePayload, isZaloTest, isHttpDownload, mode]);
 
   // Live 1:1 canvas rendering whenever inputs change
   useEffect(() => {
@@ -222,6 +223,24 @@ export default function App() {
   const handleDownloadSingle = async () => {
     setBusy(true);
     try {
+      if (isHttpDownload) {
+        if (!zaloReady || !preparedZalo) return;
+        // Native navigation lets the WebView handle the HTTP attachment response.
+        // Do not fetch the response back into a blob URL.
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/api/invitation-download';
+        form.hidden = true;
+        for (const [name, value] of Object.entries({ image: preparedZalo.invitation.dataUrl, filename: preparedZalo.invitation.filename })) {
+          const field = document.createElement('input');
+          field.type = 'hidden'; field.name = name; field.value = value;
+          form.appendChild(field);
+        }
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+        return;
+      }
       // Isolated trial: never hand a blob download to the Zalo WebView.
       if (isZaloTest) {
         if (!zaloReady || !preparedZalo) return;
@@ -459,6 +478,10 @@ export default function App() {
           Bản thử lưu ảnh trong Zalo · Bấm Tải Thiệp Mời để mở bảng chia sẻ ảnh nếu trình duyệt hỗ trợ.
         </p>
       )}
+      {isHttpDownload && <p className="zalo-test-banner">
+        Thử tải trong Zalo · Bấm Tải Thiệp Mời để yêu cầu tải file JPG từ server.
+        Ảnh được gửi tới server để trả về file, không lưu trữ lâu dài. Kiểm tra mục Tải xuống sau khi tải.
+      </p>}
 
       <main className="workspace-grid">
         {/* LEFT: CONTROL STUDIO */}
@@ -707,10 +730,10 @@ export default function App() {
                       type="button"
                       className="btn btn-primary"
                       onClick={handleDownloadSingle}
-                      disabled={busy || !templateReady || (isZaloTest && !zaloReady)}
+                      disabled={busy || !templateReady || ((isZaloTest || isHttpDownload) && !zaloReady)}
                     >
                       <Download size={17} />
-                      {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : isZaloTest && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
+                      {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : (isZaloTest || isHttpDownload) && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
                     </button>
                     {!isMobile && (
                       <button
