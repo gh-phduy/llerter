@@ -21,7 +21,8 @@ Mở trình duyệt tại: `http://localhost:3005`
 ## Thử lưu ảnh trong Zalo
 
 - `/` giữ nguyên luồng tải hiện tại.
-- `/zalo-test/` mở ảnh JPEG 1368×2048 sau khi bấm **Tải Thiệp Mời**. Nhấn giữ chính ảnh thiệp để lưu; có nút chia sẻ nếu trình duyệt hỗ trợ chia sẻ file.
+- `/zalo-test/` chuẩn bị sẵn ảnh JPEG 1368×2048 theo nội dung hiện tại. Bấm **Tải Thiệp Mời** sẽ gọi bảng chia sẻ hệ thống ngay trong thao tác bấm; chọn mục lưu ảnh/tệp nếu thiết bị có cung cấp. Hủy bảng chia sẻ sẽ giữ nguyên form.
+- Nếu trình duyệt không hỗ trợ hoặc chặn chia sẻ file, hiển thị ảnh và hướng dẫn mở bằng Chrome/Safari để thử lại; nhấn giữ ảnh là phương án dự phòng.
 - Luồng thử không kích hoạt tải blob và không báo đã lưu vào thư viện. Mở màn hình ảnh thử không ghi thêm lịch sử tải vào Supabase.
 - Cần kiểm tra trên Zalo Android và iOS thật: tên người nhận/người mời đúng, ảnh lưu là toàn bộ thiệp (không phải ảnh chụp giao diện), độ phân giải đúng, quay lại giữ thông tin. Kiểm tra cả việc hủy chia sẻ và mở bằng Chrome/Safari khi Zalo không có menu lưu ảnh.
 - Đường dẫn thử trên website chỉ có sau khi triển khai phiên bản này. Build local thành công chưa xác nhận khả năng lưu ảnh của Zalo.

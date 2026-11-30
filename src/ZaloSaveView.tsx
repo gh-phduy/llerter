@@ -60,8 +60,9 @@ export default function ZaloSaveView({ invitation, onClose }: {
           <ChevronLeft size={18} /> Quay lại chỉnh thiệp
         </button>
         <h1>Lưu ảnh thiệp mời</h1>
-        <p>Nhấn giữ vào <strong>ảnh thiệp bên dưới</strong>, chọn <strong>Lưu ảnh</strong> hoặc <strong>Tải hình ảnh</strong>.</p>
-        <p>Nếu Zalo không hiện mục lưu ảnh: bấm menu ⋮ hoặc … ở góc trên → Mở bằng trình duyệt, rồi bấm Tải Thiệp Mời lại.</p>
+        <p>Trình duyệt này chưa mở được bảng chia sẻ ảnh.</p>
+        <p>Để lưu mà không cần nhấn giữ: bấm menu ⋮ hoặc … ở góc trên → <strong>Mở bằng trình duyệt</strong>, rồi bấm <strong>Tải Thiệp Mời</strong> lại. Chọn mục lưu ảnh hoặc lưu tệp nếu có.</p>
+        <p>Hoặc nhấn giữ vào <strong>ảnh thiệp bên dưới</strong> để tìm mục lưu ảnh.</p>
         {canShare && (
           <button type="button" className="btn btn-secondary" onClick={share} disabled={sharing}>
             <Share2 size={18} /> {sharing ? 'Đang chia sẻ...' : 'Mở bảng chia sẻ ảnh'}

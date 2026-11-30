@@ -60,6 +60,10 @@ interface StatusNotice {
 export default function App() {
   const isZaloTest = window.location.pathname.replace(/\/+$/, '') === '/zalo-test';
   const [zaloInvitation, setZaloInvitation] = useState<PreparedInvitation | null>(null);
+  const [preparedZalo, setPreparedZalo] = useState<{
+    payload: InvitationPayload;
+    invitation: PreparedInvitation;
+  } | null>(null);
   const [mode, setMode] = useState<Mode>('single');
 
   // Single mode state
@@ -157,6 +161,33 @@ export default function App() {
     };
   }, [mode, batchNames, safeBatchIdx, recipientHonorific, recipientName, resolvedInviterRole, inviterName]);
 
+  const zaloReady = preparedZalo?.payload === activePayload;
+
+  // Prepare before the click: awaiting canvas rendering in the click handler can
+  // expire the user activation required by the native share sheet.
+  useEffect(() => {
+    if (!isZaloTest || mode !== 'single') return;
+    let cancelled = false;
+    const prepare = async () => {
+      try {
+        const blob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(blob);
+        });
+        if (!cancelled) setPreparedZalo({ payload: activePayload, invitation: {
+          blob, dataUrl, filename: buildDownloadFilename(activePayload, 'jpg'),
+        } });
+      } catch {
+        if (!cancelled) setNotice({ kind: 'error', message: 'Không thể chuẩn bị ảnh thiệp. Hãy thử thay đổi tên hoặc tải lại trang.' });
+      }
+    };
+    void prepare();
+    return () => { cancelled = true; };
+  }, [activePayload, isZaloTest, mode]);
+
   // Live 1:1 canvas rendering whenever inputs change
   useEffect(() => {
     let cancelled = false;
@@ -193,14 +224,13 @@ export default function App() {
     try {
       // Isolated trial: never hand a blob download to the Zalo WebView.
       if (isZaloTest) {
-        const blob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(blob);
-        });
-        setZaloInvitation({ blob, dataUrl, filename: buildDownloadFilename(activePayload, 'jpg') });
+        if (!zaloReady || !preparedZalo) return;
+        const { invitation } = preparedZalo;
+        const result = await shareOrPrepareMobileSave(
+          invitation.blob, invitation.filename, 'Thư mời Đại hội ACTA 2026',
+        );
+        if (result === 'fallback_modal') setZaloInvitation(invitation);
+        if (result === 'shared') showTempNotice('success', 'Đã chuyển ảnh tới mục bạn chọn. Hãy kiểm tra nơi lưu ảnh.');
         return;
       }
       // iPhone/iPad: mở thẳng bảng hệ thống iOS để bấm 1 chạm "Lưu hình ảnh" vào Thư viện ảnh
@@ -426,7 +456,7 @@ export default function App() {
 
       {isZaloTest && (
         <p className="zalo-test-banner" role="status">
-          Bản thử lưu ảnh trong Zalo · Bấm Tải Thiệp Mời, sau đó nhấn giữ ảnh thiệp để lưu.
+          Bản thử lưu ảnh trong Zalo · Bấm Tải Thiệp Mời để mở bảng chia sẻ ảnh nếu trình duyệt hỗ trợ.
         </p>
       )}
 
@@ -677,10 +707,10 @@ export default function App() {
                       type="button"
                       className="btn btn-primary"
                       onClick={handleDownloadSingle}
-                      disabled={busy || !templateReady}
+                      disabled={busy || !templateReady || (isZaloTest && !zaloReady)}
                     >
                       <Download size={17} />
-                      {busy ? 'Đang xuất ảnh...' : 'Tải Thiệp Mời'}
+                      {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : isZaloTest && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
                     </button>
                     {!isMobile && (
                       <button
