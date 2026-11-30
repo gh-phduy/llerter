@@ -12,7 +12,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Share2,
   Sparkles,
   Trash2,
   UserCheck,
@@ -25,6 +24,7 @@ import {
   CANVAS_WIDTH,
   formatInviterLines,
   formatRecipientLine,
+  isIOSBrowser,
   isMobileBrowser,
   renderInvitationToBlob,
   renderInvitationToCanvas,
@@ -101,6 +101,7 @@ export default function App() {
   } | null>(null);
 
   const isMobile = useMemo(() => isMobileBrowser(), []);
+  const isIOS = useMemo(() => isIOSBrowser(), []);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_INVITER_NAME_KEY, inviterName);
@@ -187,10 +188,8 @@ export default function App() {
   const handleDownloadSingle = async () => {
     setBusy(true);
     try {
-      const filename = buildDownloadFilename(activePayload);
-      const blob = await renderInvitationToBlob(activePayload);
-
-      if (isMobile) {
+      // iPhone/iPad: mở thẳng bảng hệ thống iOS để bấm 1 chạm "Lưu hình ảnh" vào Thư viện ảnh
+      if (isIOS) {
         const jpgName = buildDownloadFilename(activePayload, 'jpg');
         const jpgBlob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
         const result = await shareOrPrepareMobileSave(
@@ -199,18 +198,15 @@ export default function App() {
           'Thư mời Đại hội ACTA 2026',
         );
         if (result === 'shared') {
-          showTempNotice('success', 'Đã mở menu lưu vào Ảnh / gửi Zalo!');
+          showTempNotice('success', 'Đã mở menu — chọn "Lưu hình ảnh" để lưu vào Thư viện ảnh!');
           if (isSupabaseConfigured) {
             const logged = await logInvitation(activePayload, 'download');
             if (logged.ok) void loadHistory();
           }
           return;
         }
-        if (result === 'cancelled') {
-          return;
-        }
-        // Fallback cho trình duyệt trong Zalo/FB: dùng data:image/jpeg (KHÔNG dùng blob:)
-        // để nhấn giữ trên Android/iOS chỉ lưu ĐÚNG ảnh lá thiệp vào Thư viện ảnh
+        if (result === 'cancelled') return;
+
         const dataUrl = await renderInvitationToDataUrl(activePayload, 'image/jpeg', 0.95);
         setMobileSaveModal({ dataUrl, filename: jpgName, blob: jpgBlob });
         if (isSupabaseConfigured) {
@@ -220,6 +216,22 @@ export default function App() {
         return;
       }
 
+      // Android: tải trực tiếp file .jpg về máy -> Android tự động hiển thị ngay trong Thư viện ảnh (Gallery)
+      if (isMobile) {
+        const jpgName = buildDownloadFilename(activePayload, 'jpg');
+        const jpgBlob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
+        triggerBlobDownload(jpgBlob, jpgName);
+        showTempNotice('success', 'Đã tải thiệp mời — mở Thư viện ảnh (mục Tải về) để xem!');
+        if (isSupabaseConfigured) {
+          const logged = await logInvitation(activePayload, 'download');
+          if (logged.ok) void loadHistory();
+        }
+        return;
+      }
+
+      // Máy tính (PC/Mac): tải ảnh PNG HD gốc
+      const filename = buildDownloadFilename(activePayload, 'png');
+      const blob = await renderInvitationToBlob(activePayload, 'image/png');
       triggerBlobDownload(blob, filename);
       showTempNotice('success', `Đã tải ảnh: ${filename}`);
 
@@ -228,23 +240,7 @@ export default function App() {
         if (logged.ok) void loadHistory();
       }
     } catch {
-      showTempNotice('error', 'Không thể xuất ảnh PNG, vui lòng thử lại.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleOpenSaveImageModal = async () => {
-    setBusy(true);
-    try {
-      const jpgName = buildDownloadFilename(activePayload, 'jpg');
-      const [jpgBlob, dataUrl] = await Promise.all([
-        renderInvitationToBlob(activePayload, 'image/jpeg', 0.95),
-        renderInvitationToDataUrl(activePayload, 'image/jpeg', 0.95),
-      ]);
-      setMobileSaveModal({ dataUrl, filename: jpgName, blob: jpgBlob });
-    } catch {
-      showTempNotice('error', 'Không thể tạo ảnh xem trước, vui lòng thử lại.');
+      showTempNotice('error', 'Không thể xuất ảnh, vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -657,24 +653,10 @@ export default function App() {
                       onClick={handleDownloadSingle}
                       disabled={busy || !templateReady}
                     >
-                      {isMobile ? <Share2 size={17} /> : <Download size={17} />}
-                      {busy
-                        ? 'Đang xuất ảnh HD...'
-                        : isMobile
-                          ? 'Lưu vào Thư viện ảnh / Gửi Zalo'
-                          : 'Tải Thiệp Mời (PNG HD)'}
+                      <Download size={17} />
+                      {busy ? 'Đang xuất ảnh...' : 'Tải Thiệp Mời'}
                     </button>
-                    {isMobile ? (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={handleOpenSaveImageModal}
-                        disabled={busy || !templateReady}
-                      >
-                        <Download size={16} />
-                        Mở ảnh lớn (nhấn giữ để lưu vào Ảnh)
-                      </button>
-                    ) : (
+                    {!isMobile && (
                       <button
                         type="button"
                         className="btn btn-secondary"
