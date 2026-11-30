@@ -13,7 +13,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -426,15 +425,7 @@ export default function App() {
     <div hidden={Boolean(zaloInvitation)}>
     <div className="app-shell">
       <header className="app-header">
-        <div className="brand-wrap">
-          <div className="brand-badge">7</div>
-          <div>
-            <h1 className="brand-title">Bộ Tạo Thiệp Mời Đại Hội ACTA 2026</h1>
-            <p className="brand-subtitle">
-              Phôi chuẩn có mộc đỏ &amp; chữ ký Chủ tịch · Xuất ảnh PNG HD ({CANVAS_WIDTH}×{CANVAS_HEIGHT})
-            </p>
-          </div>
-        </div>
+        <h1 className="brand-title">Bộ tạo thiệp mời <span>ACTA</span></h1>
 
         <div className="mode-tabs" role="tablist" aria-label="Chế độ tạo thiệp">
           <button
@@ -491,7 +482,7 @@ export default function App() {
               <div className="section-heading">
                 <h2 className="section-title">
                   <Database size={16} />
-                  Lịch sử thiệp đã tạo (Supabase)
+                  Lịch sử thiệp đã tạo
                 </h2>
                 <div className="inline-actions">
                   <button
@@ -517,14 +508,12 @@ export default function App() {
 
               {!isSupabaseConfigured ? (
                 <div className="status-banner error">
-                  Chưa cấu hình biến môi trường <code>VITE_SUPABASE_URL</code> &amp;{' '}
-                  <code>VITE_SUPABASE_ANON_KEY</code>.
+                  Lịch sử chưa khả dụng. Bạn vẫn có thể tạo và tải thiệp bình thường.
                 </div>
               ) : historyError ? (
                 <div className="status-banner error">
                   <span>
-                    Supabase chưa tạo bảng <code>public.invitations</code> ({historyError}). Hãy chạy file{' '}
-                    <code>supabase/schema.sql</code> trong Supabase SQL Editor.
+                    Chưa tải được lịch sử thiệp. Hãy bấm Làm mới để thử lại.
                   </span>
                 </div>
               ) : (
@@ -588,8 +577,8 @@ export default function App() {
                 <>
                   <div className="section-heading">
                     <h2 className="section-title">
-                      <Sparkles size={16} />
-                      1. Thông tin người nhận
+                      <span className="form-step" aria-hidden="true">1</span>
+                      Người nhận thiệp
                     </h2>
                   </div>
 
@@ -604,6 +593,7 @@ export default function App() {
                           key={opt}
                           type="button"
                           className={`pill-btn ${recipientHonorific === opt ? 'active' : ''}`}
+                          aria-pressed={recipientHonorific === opt}
                           onClick={() => setRecipientHonorific(opt)}
                         >
                           {opt}
@@ -613,13 +603,12 @@ export default function App() {
 
                     <label className="field-label" htmlFor="recipient-name-input">
                       <span>Tên người nhận</span>
-                      <span className="field-hint">Để trống = hiển thị Tên Người Nhận</span>
                     </label>
                     <input
                       id="recipient-name-input"
                       type="text"
                       className="text-input"
-                      placeholder="Nhập tên người nhận (vd: Nguyễn Văn A)"
+                      placeholder="Ví dụ: Nguyễn Văn An"
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       autoComplete="off"
@@ -631,7 +620,7 @@ export default function App() {
                   <div className="section-heading">
                     <h2 className="section-title">
                       <Users size={16} />
-                      1. Danh sách người nhận (mỗi dòng 1 thiệp)
+                      Danh sách người nhận
                     </h2>
                     <span className="resolution-tag">{batchNames.length} khách</span>
                   </div>
@@ -673,8 +662,8 @@ export default function App() {
 
               <div className="section-heading">
                 <h2 className="section-title">
-                  <Sparkles size={16} />
-                  2. Thông tin người mời
+                  <span className="form-step" aria-hidden="true">2</span>
+                  Người gửi lời mời
                 </h2>
               </div>
 
@@ -689,6 +678,7 @@ export default function App() {
                       key={role}
                       type="button"
                       className={`pill-btn ${inviterRole === role ? 'active' : ''}`}
+                      aria-pressed={inviterRole === role}
                       onClick={() => setInviterRole(role)}
                     >
                       {role}
@@ -698,7 +688,6 @@ export default function App() {
 
                 <label className="field-label" htmlFor="inviter-name-input">
                   <span>Tên người mời</span>
-                  <span className="field-hint">Để trống = hiển thị Tên người mời</span>
                 </label>
                 <input
                   id="inviter-name-input"
@@ -713,7 +702,7 @@ export default function App() {
 
               {/* Live text summary */}
               <div className="live-summary">
-                <div className="live-summary-label">Nội dung sẽ in trên thiệp</div>
+                <div className="live-summary-label">Lời mời của bạn</div>
                 <div className="live-summary-recipient">{previewRecipientText}</div>
                 <div className="live-summary-inviter">
                   {previewLine1}
@@ -743,12 +732,12 @@ export default function App() {
                         disabled={busy || !templateReady}
                       >
                         <Copy size={16} />
-                        Copy ảnh dán nhanh vào Zalo
+                        Sao chép ảnh để gửi Zalo
                       </button>
                     )}
                     <button type="button" className="btn btn-ghost" onClick={handleReset} disabled={busy}>
                       <RotateCcw size={14} />
-                      Đặt lại mặc định
+                      Đặt lại thông tin
                     </button>
                   </>
                 ) : (
@@ -790,10 +779,8 @@ export default function App() {
         {/* RIGHT: LIVE WYSIWYG CANVAS PREVIEW */}
         <section className="preview-stage">
           <div className="preview-meta-bar">
-            <span>Xem trước trực tiếp 1:1 (chính xác từng pixel khi tải)</span>
-            <span className="resolution-tag">
-              HD {CANVAS_WIDTH}×{CANVAS_HEIGHT}
-            </span>
+            <span className="preview-heading">Thiệp của bạn</span>
+            <span className="preview-live"><span aria-hidden="true" />Cập nhật trực tiếp</span>
           </div>
 
           <div className="canvas-frame">

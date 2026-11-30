@@ -280,6 +280,19 @@ export async function renderInvitationToCanvas(
   ctx.fillText(line1, cx, hasHonorific ? 1102 : 1090);
   ctx.fillText(line2, cx, hasHonorific ? 1142 : 1134);
   ctx.restore();
+
+  // Contact line belongs to the artwork, so preview, individual exports and ZIP match.
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 24, 57, 0.9)';
+  ctx.beginPath();
+  ctx.roundRect(cx - 248, 1978, 496, 54, 27);
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `600 28px ${sansFont}`;
+  ctx.fillStyle = '#fff3ce';
+  ctx.fillText('Hỗ trợ qua Zalo: 0912.880.330', cx, 2005);
+  ctx.restore();
 }
 
 export async function renderInvitationToBlob(
