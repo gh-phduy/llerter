@@ -64,8 +64,11 @@ export default function App() {
     return window.localStorage.getItem(STORAGE_INVITER_ROLE_KEY) ?? 'lãnh đạo';
   });
   const [inviterName, setInviterName] = useState<string>(() => {
-    if (typeof window === 'undefined') return 'Trần Anh Thư';
-    return window.localStorage.getItem(STORAGE_INVITER_NAME_KEY) ?? 'Trần Anh Thư';
+    if (typeof window === 'undefined') return '';
+    const saved = window.localStorage.getItem(STORAGE_INVITER_NAME_KEY);
+    // Không tự mặc định tên cũ khi người dùng chưa nhập
+    if (!saved || saved === 'Trần Anh Thư') return '';
+    return saved;
   });
 
   // Batch mode state
@@ -254,7 +257,7 @@ export default function App() {
     setRecipientHonorific('Ông/Bà');
     setRecipientName('');
     setInviterRole('lãnh đạo');
-    setInviterName('Trần Anh Thư');
+    setInviterName('');
     showTempNotice('success', 'Đã khôi phục về nội dung mặc định.');
   };
 
@@ -452,7 +455,7 @@ export default function App() {
                   <div className="section-heading">
                     <h2 className="section-title">
                       <Sparkles size={16} />
-                      1. Thông tin người nhận (thay chữ Ông/Bà)
+                      1. Thông tin người nhận
                     </h2>
                   </div>
 
@@ -476,13 +479,13 @@ export default function App() {
 
                     <label className="field-label" htmlFor="recipient-name-input">
                       <span>Tên người nhận</span>
-                      <span className="field-hint">Để trống = giữ nguyên Ông/Bà</span>
+                      <span className="field-hint">Để trống = hiển thị Tên Người Nhận</span>
                     </label>
                     <input
                       id="recipient-name-input"
                       type="text"
                       className="text-input"
-                      placeholder="Ví dụ: Nguyễn Văn A (hoặc tên Doanh nghiệp)"
+                      placeholder="Nhập tên người nhận (vd: Nguyễn Văn A)"
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       autoComplete="off"
@@ -537,7 +540,7 @@ export default function App() {
               <div className="section-heading">
                 <h2 className="section-title">
                   <Sparkles size={16} />
-                  2. Thông tin người mời (thay tên Trần Anh Thư)
+                  2. Thông tin người mời
                 </h2>
               </div>
 
@@ -561,13 +564,13 @@ export default function App() {
 
                 <label className="field-label" htmlFor="inviter-name-input">
                   <span>Tên người mời</span>
-                  <span className="field-hint">Để trống = mời theo Ban phụng sự</span>
+                  <span className="field-hint">Để trống = hiển thị Tên người mời</span>
                 </label>
                 <input
                   id="inviter-name-input"
                   type="text"
                   className="text-input"
-                  placeholder="Ví dụ: Trần Anh Thư"
+                  placeholder="Nhập tên người mời"
                   value={inviterName}
                   onChange={(e) => setInviterName(e.target.value)}
                   autoComplete="off"

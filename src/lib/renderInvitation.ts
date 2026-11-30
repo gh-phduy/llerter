@@ -51,8 +51,8 @@ export function splitRecipientParts(
 
   if (!cleanName) {
     return {
-      honorificLine: '',
-      mainName: cleanHon && cleanHon !== 'Tự do' ? cleanHon : 'Ông/Bà',
+      honorificLine: cleanHon && cleanHon !== 'Tự do' ? cleanHon : '',
+      mainName: 'Tên Người Nhận',
     };
   }
 
@@ -89,15 +89,8 @@ export function formatRecipientLine(honorific: string, name: string): string {
 }
 
 export function formatInviterLines(inviterRole: string, inviterName: string): [string, string] {
-  const cleanName = inviterName.trim();
+  const cleanName = inviterName.trim() || 'Tên người mời';
   const cleanRole = inviterRole.trim();
-
-  if (!cleanName) {
-    return [
-      'Khách mời đặc biệt của toàn thể Ban phụng sự Liên minh ACTA',
-      'đến tham dự chương trình',
-    ];
-  }
 
   const prefix = cleanRole ? `${cleanRole} ` : '';
   return [
