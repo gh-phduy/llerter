@@ -185,7 +185,7 @@ export async function renderInvitationToCanvas(
   );
   const hasHonorific = Boolean(honorificLine);
 
-  const salY = hasHonorific ? 880 : 898;
+  const salY = hasHonorific ? 892 : 904;
   ctx.save();
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0B1A3D';
@@ -212,13 +212,13 @@ export async function renderInvitationToCanvas(
   ctx.fillStyle = salGradR;
   ctx.fillRect(salRightStart, salY - 1.3, salLineLen, 2.6);
 
-  // 1b. Danh xưng nhỏ ngay dưới "TRÂN TRỌNG KÍNH MỜI", cùng font không chân in hoa gọn gàng
+  // 1b. Danh xưng nhỏ ngay dưới "TRÂN TRỌNG KÍNH MỜI", giãn thoáng trên dưới
   if (hasHonorific) {
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#0B1A3D';
     ctx.font = `700 20px ${sansFont}`;
-    drawTrackedText(ctx, honorificLine.toUpperCase(), cx, 916, 3.2);
+    drawTrackedText(ctx, honorificLine.toUpperCase(), cx, 934, 3.2);
     ctx.restore();
   }
 
@@ -228,7 +228,7 @@ export async function renderInvitationToCanvas(
     mainName,
     400,
     scriptFont,
-    hasHonorific ? 94 : 102,
+    hasHonorific ? 90 : 100,
     54,
     1140,
   );
@@ -238,11 +238,11 @@ export async function renderInvitationToCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#0B1A3D';
   ctx.font = `400 ${recipientSize}px ${scriptFont}`;
-  ctx.fillText(mainName, cx, hasHonorific ? 986 : 976);
+  ctx.fillText(mainName, cx, hasHonorific ? 1006 : 984);
   ctx.restore();
 
   // 3. Đường kẻ mảnh vàng kèm hình thoi ở giữa (———————— ◆ ————————)
-  const diaY = 1048;
+  const diaY = hasHonorific ? 1064 : 1048;
   const diaHalfSpan = 380;
   const diaGap = 22;
 
@@ -284,8 +284,8 @@ export async function renderInvitationToCanvas(
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#182848';
   ctx.font = `600 ${unifiedSize}px ${sansFont}`;
-  ctx.fillText(line1, cx, 1084);
-  ctx.fillText(line2, cx, 1130);
+  ctx.fillText(line1, cx, hasHonorific ? 1102 : 1090);
+  ctx.fillText(line2, cx, hasHonorific ? 1142 : 1134);
   ctx.restore();
 }
 
