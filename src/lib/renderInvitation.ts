@@ -212,13 +212,13 @@ export async function renderInvitationToCanvas(
   ctx.fillStyle = salGradR;
   ctx.fillRect(salRightStart, salY - 1.3, salLineLen, 2.6);
 
-  // 1b. Danh xưng nhỏ ngay dưới "TRÂN TRỌNG KÍNH MỜI", giãn thoáng trên dưới
+  // 1b. Danh xưng ngay dưới "TRÂN TRỌNG KÍNH MỜI", đồng nhất cỡ chữ 26px & độ giãn
   if (hasHonorific) {
     ctx.save();
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#0B1A3D';
-    ctx.font = `700 20px ${sansFont}`;
-    drawTrackedText(ctx, honorificLine.toUpperCase(), cx, 934, 3.2);
+    ctx.font = `700 26px ${sansFont}`;
+    drawTrackedText(ctx, honorificLine.toUpperCase(), cx, 936, 4.0);
     ctx.restore();
   }
 
