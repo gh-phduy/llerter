@@ -325,3 +325,52 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   // Delay revoking so Chrome/Safari download manager finishes reading large HD PNG/ZIP blobs
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+export function isMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
+export function canNativeShareFile(file: File): boolean {
+  if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+    return false;
+  }
+  if (typeof navigator.canShare === 'function') {
+    try {
+      return navigator.canShare({ files: [file] });
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export type MobileSaveResult = 'shared' | 'cancelled' | 'fallback_modal';
+
+/**
+ * Trên điện thoại: ưu tiên mở bảng Chia sẻ gốc của iOS/Android (có nút "Lưu hình ảnh"
+ * chạy thẳng vào Thư viện ảnh & gửi thẳng Zalo). Nếu trình duyệt (vd: Zalo/FB in-app)
+ * không hỗ trợ Web Share File thì trả về 'fallback_modal' để mở ảnh cho user nhấn giữ lưu.
+ */
+export async function shareOrPrepareMobileSave(
+  blob: Blob,
+  filename: string,
+  title: string,
+): Promise<MobileSaveResult> {
+  const file = new File([blob], filename, { type: 'image/png' });
+  if (canNativeShareFile(file)) {
+    try {
+      await navigator.share({
+        files: [file],
+        title,
+      });
+      return 'shared';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'cancelled';
+      }
+      return 'fallback_modal';
+    }
+  }
+  return 'fallback_modal';
+}

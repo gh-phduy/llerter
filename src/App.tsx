@@ -12,10 +12,12 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Share2,
   Sparkles,
   Trash2,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import {
   buildDownloadFilename,
@@ -23,8 +25,10 @@ import {
   CANVAS_WIDTH,
   formatInviterLines,
   formatRecipientLine,
+  isMobileBrowser,
   renderInvitationToBlob,
   renderInvitationToCanvas,
+  shareOrPrepareMobileSave,
   triggerBlobDownload,
   type InvitationPayload,
 } from './lib/renderInvitation';
@@ -89,6 +93,21 @@ export default function App() {
   const [busy, setBusy] = useState<boolean>(false);
   const [batchProgress, setBatchProgress] = useState<string>('');
   const [notice, setNotice] = useState<StatusNotice | null>(null);
+  const [mobileSaveModal, setMobileSaveModal] = useState<{
+    imageUrl: string;
+    filename: string;
+    blob: Blob;
+  } | null>(null);
+
+  const isMobile = useMemo(() => isMobileBrowser(), []);
+
+  useEffect(() => {
+    return () => {
+      if (mobileSaveModal?.imageUrl) {
+        URL.revokeObjectURL(mobileSaveModal.imageUrl);
+      }
+    };
+  }, [mobileSaveModal]);
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_INVITER_NAME_KEY, inviterName);
@@ -177,6 +196,34 @@ export default function App() {
     try {
       const filename = buildDownloadFilename(activePayload);
       const blob = await renderInvitationToBlob(activePayload);
+
+      if (isMobile) {
+        const result = await shareOrPrepareMobileSave(
+          blob,
+          filename,
+          'Thư mời Đại hội ACTA 2026',
+        );
+        if (result === 'shared') {
+          showTempNotice('success', 'Đã mở menu lưu vào Ảnh / gửi Zalo!');
+          if (isSupabaseConfigured) {
+            const logged = await logInvitation(activePayload, 'download');
+            if (logged.ok) void loadHistory();
+          }
+          return;
+        }
+        if (result === 'cancelled') {
+          return;
+        }
+        // Fallback cho trình duyệt trong Zalo/FB không hỗ trợ Web Share File
+        const imageUrl = URL.createObjectURL(blob);
+        setMobileSaveModal({ imageUrl, filename, blob });
+        if (isSupabaseConfigured) {
+          const logged = await logInvitation(activePayload, 'download');
+          if (logged.ok) void loadHistory();
+        }
+        return;
+      }
+
       triggerBlobDownload(blob, filename);
       showTempNotice('success', `Đã tải ảnh: ${filename}`);
 
@@ -186,6 +233,20 @@ export default function App() {
       }
     } catch {
       showTempNotice('error', 'Không thể xuất ảnh PNG, vui lòng thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenSaveImageModal = async () => {
+    setBusy(true);
+    try {
+      const filename = buildDownloadFilename(activePayload);
+      const blob = await renderInvitationToBlob(activePayload);
+      const imageUrl = URL.createObjectURL(blob);
+      setMobileSaveModal({ imageUrl, filename, blob });
+    } catch {
+      showTempNotice('error', 'Không thể tạo ảnh xem trước, vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -598,18 +659,34 @@ export default function App() {
                       onClick={handleDownloadSingle}
                       disabled={busy || !templateReady}
                     >
-                      <Download size={17} />
-                      {busy ? 'Đang xuất ảnh HD...' : 'Tải Thiệp Mời (PNG HD)'}
+                      {isMobile ? <Share2 size={17} /> : <Download size={17} />}
+                      {busy
+                        ? 'Đang xuất ảnh HD...'
+                        : isMobile
+                          ? 'Lưu vào Thư viện ảnh / Gửi Zalo'
+                          : 'Tải Thiệp Mời (PNG HD)'}
                     </button>
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      onClick={handleCopyImage}
-                      disabled={busy || !templateReady}
-                    >
-                      <Copy size={16} />
-                      Copy ảnh dán nhanh vào Zalo
-                    </button>
+                    {isMobile ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={handleOpenSaveImageModal}
+                        disabled={busy || !templateReady}
+                      >
+                        <Download size={16} />
+                        Mở ảnh lớn (nhấn giữ để lưu vào Ảnh)
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={handleCopyImage}
+                        disabled={busy || !templateReady}
+                      >
+                        <Copy size={16} />
+                        Copy ảnh dán nhanh vào Zalo
+                      </button>
+                    )}
                     <button type="button" className="btn btn-ghost" onClick={handleReset} disabled={busy}>
                       <RotateCcw size={14} />
                       Đặt lại mặc định
@@ -697,6 +774,50 @@ export default function App() {
           )}
         </section>
       </main>
+
+      {/* MOBILE SAVE-TO-PHOTOS FALLBACK MODAL */}
+      {mobileSaveModal && (
+        <div
+          className="mobile-save-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Lưu thiệp mời vào thư viện ảnh"
+          onClick={() => setMobileSaveModal(null)}
+        >
+          <div className="mobile-save-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-save-header">
+              <span className="mobile-save-tip">
+                Nhấn giữ vào ảnh bên dưới → chọn <strong>&ldquo;Lưu vào Ảnh&rdquo;</strong>
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Đóng"
+                onClick={() => setMobileSaveModal(null)}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="mobile-save-img-wrap">
+              <img
+                src={mobileSaveModal.imageUrl}
+                alt="Thư mời Đại hội ACTA 2026"
+                className="mobile-save-img"
+              />
+            </div>
+            <div className="mobile-save-footer">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => triggerBlobDownload(mobileSaveModal.blob, mobileSaveModal.filename)}
+              >
+                <Download size={15} />
+                Hoặc tải file PNG về máy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

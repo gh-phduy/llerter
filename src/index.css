@@ -604,3 +604,66 @@ body,
 .spin {
   animation: spinAnim 0.9s linear infinite;
 }
+
+/* Mobile Save-to-Photos Modal */
+.mobile-save-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(5, 5, 8, 0.88);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.mobile-save-dialog {
+  width: 100%;
+  max-width: 440px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.mobile-save-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mobile-save-tip {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gold-bright);
+}
+
+.mobile-save-img-wrap {
+  padding: 12px;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  background: #08080b;
+}
+
+.mobile-save-img {
+  width: 100%;
+  max-height: 66vh;
+  object-fit: contain;
+  border-radius: 10px;
+  -webkit-touch-callout: default;
+  user-select: none;
+}
+
+.mobile-save-footer {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+}
