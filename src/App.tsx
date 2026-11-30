@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import ZaloSaveView, { type PreparedInvitation } from './ZaloSaveView';
 import {
@@ -6,14 +6,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
-  Database,
   Download,
   FileArchive,
-  FileSpreadsheet,
-  RefreshCw,
   RotateCcw,
-  Search,
-  Trash2,
   UserCheck,
   Users,
   X,
@@ -33,15 +28,6 @@ import {
   triggerBlobDownload,
   type InvitationPayload,
 } from './lib/renderInvitation';
-import {
-  deleteInvitationRecord,
-  exportHistoryToCsv,
-  fetchInvitationHistory,
-  isSupabaseConfigured,
-  logBatchInvitations,
-  logInvitation,
-  type InvitationRecord,
-} from './lib/supabase';
 
 const HONORIFIC_OPTIONS = ['Ông', 'Bà', 'Ông/Bà', 'Anh', 'Chị', 'Quý Đối tác', 'Tự do'] as const;
 const INVITER_ROLE_OPTIONS = ['lãnh đạo', 'Ban phụng sự', 'Chủ tịch', 'Giám đốc', 'Không kèm chức danh'] as const;
@@ -49,7 +35,7 @@ const INVITER_ROLE_OPTIONS = ['lãnh đạo', 'Ban phụng sự', 'Chủ tịch'
 const STORAGE_INVITER_NAME_KEY = 'acta_thiep_moi_inviter_name';
 const STORAGE_INVITER_ROLE_KEY = 'acta_thiep_moi_inviter_role';
 
-type Mode = 'single' | 'batch' | 'history';
+type Mode = 'single' | 'batch';
 
 interface StatusNotice {
   kind: 'success' | 'error';
@@ -89,12 +75,6 @@ export default function App() {
   );
   const [batchPreviewIdx, setBatchPreviewIdx] = useState<number>(0);
 
-  // Supabase history state
-  const [historyRecords, setHistoryRecords] = useState<InvitationRecord[]>([]);
-  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [historyQuery, setHistoryQuery] = useState<string>('');
-
   // Canvas & action state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [templateReady, setTemplateReady] = useState<boolean>(false);
@@ -117,19 +97,6 @@ export default function App() {
   useEffect(() => {
     window.localStorage.setItem(STORAGE_INVITER_ROLE_KEY, inviterRole);
   }, [inviterRole]);
-
-  const loadHistory = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
-    setHistoryLoading(true);
-    const res = await fetchInvitationHistory(150);
-    setHistoryRecords(res.data);
-    setHistoryError(res.error ?? null);
-    setHistoryLoading(false);
-  }, []);
-
-  useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
 
   const batchNames = useMemo(
     () =>
@@ -262,20 +229,12 @@ export default function App() {
         );
         if (result === 'shared') {
           showTempNotice('success', 'Đã mở menu — chọn "Lưu hình ảnh" để lưu vào Thư viện ảnh!');
-          if (isSupabaseConfigured) {
-            const logged = await logInvitation(activePayload, 'download');
-            if (logged.ok) void loadHistory();
-          }
           return;
         }
         if (result === 'cancelled') return;
 
         const dataUrl = await renderInvitationToDataUrl(activePayload, 'image/jpeg', 0.95);
         setMobileSaveModal({ dataUrl, filename: jpgName, blob: jpgBlob });
-        if (isSupabaseConfigured) {
-          const logged = await logInvitation(activePayload, 'download');
-          if (logged.ok) void loadHistory();
-        }
         return;
       }
 
@@ -285,10 +244,6 @@ export default function App() {
         const jpgBlob = await renderInvitationToBlob(activePayload, 'image/jpeg', 0.95);
         triggerBlobDownload(jpgBlob, jpgName);
         showTempNotice('success', 'Đã tải thiệp mời — mở Thư viện ảnh (mục Tải về) để xem!');
-        if (isSupabaseConfigured) {
-          const logged = await logInvitation(activePayload, 'download');
-          if (logged.ok) void loadHistory();
-        }
         return;
       }
 
@@ -298,10 +253,6 @@ export default function App() {
       triggerBlobDownload(blob, filename);
       showTempNotice('success', `Đã tải ảnh: ${filename}`);
 
-      if (isSupabaseConfigured) {
-        const logged = await logInvitation(activePayload, 'download');
-        if (logged.ok) void loadHistory();
-      }
     } catch {
       showTempNotice('error', 'Không thể xuất ảnh, vui lòng thử lại.');
     } finally {
@@ -320,10 +271,6 @@ export default function App() {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
       showTempNotice('success', 'Đã copy ảnh vào Clipboard — bấm Ctrl+V dán thẳng vào Zalo!');
 
-      if (isSupabaseConfigured) {
-        const logged = await logInvitation(activePayload, 'copy');
-        if (logged.ok) void loadHistory();
-      }
     } catch {
       showTempNotice('error', 'Không thể copy ảnh (trình duyệt chặn quyền Clipboard) — hãy bấm Tải ảnh PNG.');
     } finally {
@@ -340,7 +287,6 @@ export default function App() {
     setBatchProgress(`0 / ${batchNames.length}`);
     try {
       const zip = new JSZip();
-      const payloads: InvitationPayload[] = [];
       for (let i = 0; i < batchNames.length; i++) {
         const entryPayload: InvitationPayload = {
           recipientHonorific: 'Tự do',
@@ -348,7 +294,6 @@ export default function App() {
           inviterRole: resolvedInviterRole,
           inviterName,
         };
-        payloads.push(entryPayload);
         const blob = await renderInvitationToBlob(entryPayload);
         const indexPrefix = String(i + 1).padStart(2, '0');
         const baseName = buildDownloadFilename(entryPayload);
@@ -359,10 +304,6 @@ export default function App() {
       triggerBlobDownload(zipBlob, `Bo-Thiep-Moi-ACTA-2026-${batchNames.length}-Khach.zip`);
       showTempNotice('success', `Đã xuất trọn bộ ${batchNames.length} thiệp mời (.zip)!`);
 
-      if (isSupabaseConfigured) {
-        const logged = await logBatchInvitations(payloads);
-        if (logged.ok) void loadHistory();
-      }
     } catch {
       showTempNotice('error', 'Có lỗi khi đóng gói file ZIP, vui lòng thử lại.');
     } finally {
@@ -378,35 +319,6 @@ export default function App() {
     setInviterName('');
     showTempNotice('success', 'Đã khôi phục về nội dung mặc định.');
   };
-
-  const handleLoadRecordIntoEditor = (record: InvitationRecord) => {
-    setRecipientHonorific(record.recipient_honorific || 'Tự do');
-    setRecipientName(record.recipient_name || record.recipient_full);
-    setInviterRole(record.inviter_role || 'Không kèm chức danh');
-    setInviterName(record.inviter_name || '');
-    setMode('single');
-    showTempNotice('success', `Đã nạp thiệp của "${record.recipient_full}" vào trình chỉnh sửa.`);
-  };
-
-  const handleDeleteRecord = async (id: string) => {
-    const res = await deleteInvitationRecord(id);
-    if (res.ok) {
-      setHistoryRecords((prev) => prev.filter((r) => r.id !== id));
-      showTempNotice('success', 'Đã xóa bản ghi khỏi lịch sử.');
-    } else {
-      showTempNotice('error', res.error || 'Không thể xóa bản ghi.');
-    }
-  };
-
-  const filteredHistory = useMemo(() => {
-    const q = historyQuery.trim().toLowerCase();
-    if (!q) return historyRecords;
-    return historyRecords.filter(
-      (r) =>
-        r.recipient_full.toLowerCase().includes(q) ||
-        r.inviter_name.toLowerCase().includes(q),
-    );
-  }, [historyRecords, historyQuery]);
 
   const previewRecipientText = formatRecipientLine(
     activePayload.recipientHonorific,
@@ -448,19 +360,6 @@ export default function App() {
             <Users size={15} />
             Tạo hàng loạt
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'history'}
-            className={`mode-tab ${mode === 'history' ? 'active' : ''}`}
-            onClick={() => {
-              setMode('history');
-              void loadHistory();
-            }}
-          >
-            <Database size={15} />
-            Lịch sử ({historyRecords.length})
-          </button>
         </div>
       </header>
 
@@ -477,102 +376,6 @@ export default function App() {
       <main className="workspace-grid">
         {/* LEFT: CONTROL STUDIO */}
         <section className="panel-card">
-          {mode === 'history' ? (
-            <>
-              <div className="section-heading">
-                <h2 className="section-title">
-                  <Database size={16} />
-                  Lịch sử thiệp đã tạo
-                </h2>
-                <div className="inline-actions">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    title="Làm mới"
-                    onClick={() => void loadHistory()}
-                    disabled={historyLoading}
-                  >
-                    <RefreshCw size={14} className={historyLoading ? 'spin' : ''} />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    title="Xuất file Excel / CSV"
-                    onClick={() => exportHistoryToCsv(filteredHistory)}
-                    disabled={filteredHistory.length === 0}
-                  >
-                    <FileSpreadsheet size={14} />
-                  </button>
-                </div>
-              </div>
-
-              {!isSupabaseConfigured ? (
-                <div className="status-banner error">
-                  Lịch sử chưa khả dụng. Bạn vẫn có thể tạo và tải thiệp bình thường.
-                </div>
-              ) : historyError ? (
-                <div className="status-banner error">
-                  <span>
-                    Chưa tải được lịch sử thiệp. Hãy bấm Làm mới để thử lại.
-                  </span>
-                </div>
-              ) : (
-                <>
-                  <div className="search-wrap">
-                    <Search size={15} className="search-icon" />
-                    <input
-                      type="text"
-                      className="text-input search-input"
-                      placeholder="Tìm theo tên khách mời hoặc người mời..."
-                      value={historyQuery}
-                      onChange={(e) => setHistoryQuery(e.target.value)}
-                    />
-                  </div>
-
-                  {filteredHistory.length === 0 ? (
-                    <p className="empty-state">
-                      {historyLoading
-                        ? 'Đang tải danh sách từ Supabase...'
-                        : 'Chưa có thiệp nào được lưu. Khi bạn bấm Tải hoặc Copy thiệp, lịch sử sẽ tự động lưu tại đây.'}
-                    </p>
-                  ) : (
-                    <div className="history-list">
-                      {filteredHistory.map((item) => (
-                        <div key={item.id} className="history-item">
-                          <div className="history-item-main">
-                            <div className="history-recipient">{item.recipient_full}</div>
-                            <div className="history-meta">
-                              Mời bởi: {item.inviter_role ? `${item.inviter_role} ` : ''}
-                              {item.inviter_name || 'Ban phụng sự ACTA'} ·{' '}
-                              {new Date(item.created_at).toLocaleString('vi-VN')}
-                            </div>
-                          </div>
-                          <div className="history-item-actions">
-                            <button
-                              type="button"
-                              className="pill-btn active"
-                              onClick={() => handleLoadRecordIntoEditor(item)}
-                            >
-                              Mở lại
-                            </button>
-                            <button
-                              type="button"
-                              className="icon-btn danger"
-                              title="Xóa"
-                              onClick={() => void handleDeleteRecord(item.id)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </>
-          ) : (
-            <>
               {mode === 'single' ? (
                 <>
                   <div className="section-heading">
@@ -765,8 +568,6 @@ export default function App() {
                   </>
                 )}
               </div>
-            </>
-          )}
 
           {notice && (
             <div className={`status-banner ${notice.kind}`} role="status">
