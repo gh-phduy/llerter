@@ -35,6 +35,16 @@ Mở trình duyệt tại: `http://localhost:3005`
 - Kiểm tra handler: `node --test tests/invitation-download.test.js`. Sau deploy kiểm tra POST trả JPEG attachment; GET API phải trả 405 (không phải HTML SPA).
 - Trên Zalo Android/iOS: thử tải đúng tên, đổi tên rồi tải lại, kiểm tra ảnh không phải screenshot; thử route mở ngoài, Chrome không được cài/chặn Intent, và đường `/` cũ.
 
+## Thử chia sẻ ảnh qua Zalo
+
+- `/zalo-share/` thêm nút **Chia sẻ ảnh qua Zalo**. Web không thể chọn sẵn Zalo để gửi kèm file ảnh, nên nút chạy theo thiết bị:
+  - Điện thoại: mở bảng chia sẻ hệ thống kèm ảnh JPEG, người dùng chọn Zalo (nếu Zalo có trong bảng) rồi chọn người nhận. Nếu trình duyệt không chia sẻ được file thì hiện ảnh để nhấn giữ; trong Zalo/Facebook có thêm nút mở trình duyệt ngoài (phải nhập lại tên). Android bật "Trang web cho máy tính" cũng dùng luồng này.
+  - Máy tính: sao chép ảnh PNG, gọi `zalo://` để mở ứng dụng; người dùng chọn người nhận rồi dán ảnh. Nếu Zalo không mở thì có link Zalo Web. Nếu không sao chép được ảnh thì tự chuyển sang tải PNG.
+  - Nếu bảng chia sẻ không trả kết quả sau 5 giây, nút mở khóa để bấm lại.
+- Ở route này, trên máy tính **Sao chép ảnh để gửi Zalo** là nút chính; nút tải là nút phụ. Trang `/` không đổi.
+- `src/lib/canvasPolyfill.ts` bổ sung `roundRect` cho Safari/iOS trước 16 và Chrome/WebView trước 99. Hiện chỉ bật ở `/zalo-share/`.
+- Chia sẻ và sao chép ảnh chỉ chạy trên HTTPS hoặc `localhost`. Cần thử trên Android và iPhone thật qua đường dẫn HTTPS.
+
 ## Build sản phẩm
 
 ```bash

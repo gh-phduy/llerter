@@ -7,6 +7,24 @@
   line-height: 1.6;
 }
 
+/* Keep the live region mounted without adding a second gap in the button stack. */
+.zalo-share-status:empty { margin-top: -10px; }
+
+.zalo-share-result {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.zalo-share-result p { margin: 0; }
+.zalo-share-result a { color: var(--gold-bright); }
+
 .zalo-save-page {
   max-width: 720px;
   margin: 0 auto;
@@ -24,6 +42,8 @@
 .zalo-save-controls p { font-size: 16px; line-height: 1.6; }
 .zalo-save-controls .btn { min-height: 44px; }
 .zalo-save-controls button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.zalo-open-browser { text-decoration: none; }
 
 .zalo-save-image {
   display: block;

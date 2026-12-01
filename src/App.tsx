@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ZaloSaveView, { type PreparedInvitation } from './ZaloSaveView';
+import ZaloShareButton from './ZaloShareButton';
 import {
   Check,
   ChevronLeft,
@@ -42,6 +43,7 @@ interface StatusNotice {
 export default function App() {
   const isZaloTest = window.location.pathname.replace(/\/+$/, '') === '/zalo-test';
   const isHttpDownload = window.location.pathname.replace(/\/+$/, '') === '/zalo-download';
+  const isZaloShare = window.location.pathname.replace(/\/+$/, '') === '/zalo-share';
   const [zaloInvitation, setZaloInvitation] = useState<PreparedInvitation | null>(null);
   const [preparedZalo, setPreparedZalo] = useState<{
     payload: InvitationPayload;
@@ -330,10 +332,38 @@ export default function App() {
     activePayload.inviterName,
   );
 
+  const downloadButton = (
+    <button
+      type="button"
+      className={`btn ${isZaloShare ? 'btn-secondary' : 'btn-primary'}`}
+      onClick={handleDownloadSingle}
+      disabled={busy || !templateReady || ((isZaloTest || isHttpDownload) && !zaloReady)}
+    >
+      <Download size={17} />
+      {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : (isZaloTest || isHttpDownload) && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
+    </button>
+  );
+  const copyButton = !isMobile && (
+    <button
+      type="button"
+      className={`btn ${isZaloShare ? 'btn-primary' : 'btn-secondary'}`}
+      onClick={handleCopyImage}
+      disabled={busy || !templateReady}
+    >
+      <Copy size={16} />
+      Sao chép ảnh để gửi Zalo
+    </button>
+  );
+
   return (
     <>
     {zaloInvitation && (
-      <ZaloSaveView invitation={zaloInvitation} onClose={() => setZaloInvitation(null)} />
+      <ZaloSaveView
+        invitation={zaloInvitation}
+        actionLabel={isZaloShare ? 'Chia sẻ ảnh qua Zalo' : 'Tải Thiệp Mời'}
+        openInBrowserPath={isZaloShare ? '/zalo-share/' : undefined}
+        onClose={() => setZaloInvitation(null)}
+      />
     )}
     <div hidden={Boolean(zaloInvitation)}>
     <div className="app-shell">
@@ -351,6 +381,12 @@ export default function App() {
       {isHttpDownload && <p className="zalo-test-banner">
         Thử tải trong Zalo · Bấm Tải Thiệp Mời để yêu cầu tải file JPG từ server.
         Ảnh được gửi tới server để trả về file, không lưu trữ lâu dài. Kiểm tra mục Tải xuống sau khi tải.
+      </p>}
+
+      {isZaloShare && <p className="zalo-test-banner">
+        Bản thử chia sẻ ảnh qua Zalo · {isMobile
+          ? 'Bấm Chia sẻ ảnh qua Zalo, chọn Zalo trong bảng chia sẻ rồi chọn người nhận.'
+          : 'Bấm Chia sẻ ảnh qua Zalo để sao chép ảnh và mở Zalo, rồi dán ảnh cho người nhận.'}
       </p>}
 
       <main className="workspace-grid">
@@ -498,25 +534,22 @@ export default function App() {
               <div className="actions-stack">
                 {mode === 'single' ? (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={handleDownloadSingle}
-                      disabled={busy || !templateReady || ((isZaloTest || isHttpDownload) && !zaloReady)}
-                    >
-                      <Download size={17} />
-                      {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : (isZaloTest || isHttpDownload) && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
-                    </button>
-                    {!isMobile && (
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={handleCopyImage}
-                        disabled={busy || !templateReady}
-                      >
-                        <Copy size={16} />
-                        Sao chép ảnh để gửi Zalo
-                      </button>
+                    {isZaloShare ? (
+                      <>
+                        {copyButton}
+                        <ZaloShareButton
+                          payload={activePayload}
+                          isMobile={isMobile}
+                          disabled={busy || !templateReady}
+                          onShareUnavailable={setZaloInvitation}
+                        />
+                        {downloadButton}
+                      </>
+                    ) : (
+                      <>
+                        {downloadButton}
+                        {copyButton}
+                      </>
                     )}
                     <button type="button" className="btn btn-ghost" onClick={handleReset} disabled={busy}>
                       <RotateCcw size={14} />
