@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import ZaloSaveView, { type PreparedInvitation } from './ZaloSaveView';
+import ZaloCopyButton from './ZaloCopyButton';
 import ZaloShareButton from './ZaloShareButton';
 import {
   Check,
@@ -26,6 +27,7 @@ import {
   triggerBlobDownload,
   type InvitationPayload,
 } from './lib/renderInvitation';
+import { loadInvitationFonts } from './lib/invitationFonts';
 
 const HONORIFIC_OPTIONS = ['Ông', 'Bà', 'Ông/Bà', 'Anh', 'Chị', 'Quý Đối tác', 'Tự do'] as const;
 const INVITER_ROLE_OPTIONS = ['lãnh đạo', 'Ban phụng sự', 'Chủ tịch', 'Giám đốc', 'Không kèm chức danh'] as const;
@@ -161,7 +163,12 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    renderInvitationToCanvas(canvas, activePayload)
+    const draw = () => renderInvitationToCanvas(canvas, activePayload);
+    // Route thử chờ đủ chữ tiếng Việt; các route khác giữ nguyên cách vẽ đã phát hành.
+    const drawing = isZaloShare
+      ? loadInvitationFonts(activePayload).then(() => (cancelled ? undefined : draw()))
+      : draw();
+    drawing
       .then(() => {
         if (!cancelled) setTemplateReady(true);
       })
@@ -177,7 +184,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activePayload]);
+  }, [activePayload, isZaloShare]);
 
   const showTempNotice = (kind: StatusNotice['kind'], message: string) => {
     setNotice({ kind, message });
@@ -385,7 +392,7 @@ export default function App() {
 
       {isZaloShare && <p className="zalo-test-banner">
         Bản thử chia sẻ ảnh qua Zalo · {isMobile
-          ? 'Bấm Chia sẻ ảnh qua Zalo, chọn Zalo trong bảng chia sẻ rồi chọn người nhận.'
+          ? 'Bấm Chia sẻ ảnh qua Zalo, chọn Zalo trong bảng chia sẻ rồi chọn người nhận. Hoặc bấm Sao chép ảnh rồi thử dán vào Zalo.'
           : 'Bấm Chia sẻ ảnh qua Zalo để sao chép ảnh và mở Zalo, rồi dán ảnh cho người nhận.'}
       </p>}
 
@@ -543,6 +550,9 @@ export default function App() {
                           disabled={busy || !templateReady}
                           onShareUnavailable={setZaloInvitation}
                         />
+                        {isMobile && (
+                          <ZaloCopyButton payload={activePayload} disabled={busy || !templateReady} />
+                        )}
                         {downloadButton}
                       </>
                     ) : (
