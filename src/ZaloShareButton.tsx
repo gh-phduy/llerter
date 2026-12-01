@@ -104,7 +104,7 @@ export default function ZaloShareButton({ payload, isMobile, disabled, onShareUn
     <>
       <button
         type="button"
-        className={`btn ${isMobile ? 'btn-primary' : 'btn-secondary'}`}
+        className="btn btn-secondary"
         onClick={run}
         disabled={disabled || running || (!ready && !failed)}
       >

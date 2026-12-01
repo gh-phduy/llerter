@@ -15,11 +15,12 @@ async function copyImage(image: Blob): Promise<CopyStatus> {
 }
 
 /**
- * Sao chép ảnh trên điện thoại. Trang chỉ biết ảnh đã vào clipboard; dán được hay không
- * còn tùy ứng dụng Zalo và bàn phím, nên luôn chỉ thêm cách gửi khác.
+ * Nút chính: sao chép ảnh để dán vào Zalo. Trang chỉ biết ảnh đã vào clipboard; dán được hay không
+ * còn tùy ứng dụng Zalo (và bàn phím trên điện thoại), nên luôn có sẵn cách gửi khác.
  */
-export default function ZaloCopyButton({ payload, disabled }: {
+export default function ZaloCopyButton({ payload, isMobile, disabled }: {
   payload: InvitationPayload;
+  isMobile: boolean;
   disabled: boolean;
 }) {
   const { ready, failed, running, status, run } = usePreparedImageAction<CopyStatus>({
@@ -38,7 +39,7 @@ export default function ZaloCopyButton({ payload, disabled }: {
     <>
       <button
         type="button"
-        className="btn btn-secondary"
+        className="btn btn-primary"
         onClick={run}
         disabled={disabled || running || (!ready && !failed)}
       >
@@ -51,7 +52,12 @@ export default function ZaloCopyButton({ payload, disabled }: {
             Chưa chuẩn bị được ảnh. Hãy bấm «Chuẩn bị lại ảnh để sao chép» để thử lại.
           </p>
         )}
-        {status === 'copied' && (
+        {status === 'copied' && !isMobile && (
+          <div className="zalo-share-result">
+            <p><strong>Đã sao chép ảnh.</strong> Trong Zalo, chọn người nhận rồi nhấn Ctrl+V (Mac: ⌘V) và gửi.</p>
+          </div>
+        )}
+        {status === 'copied' && isMobile && (
           <div className="zalo-share-result">
             <p>
               <strong>Đã sao chép ảnh.</strong> Mở Zalo, chọn người nhận, nhấn giữ ô nhập tin nhắn,

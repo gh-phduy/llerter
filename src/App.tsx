@@ -27,7 +27,6 @@ import {
   triggerBlobDownload,
   type InvitationPayload,
 } from './lib/renderInvitation';
-import { loadInvitationFonts } from './lib/invitationFonts';
 
 const HONORIFIC_OPTIONS = ['Ông', 'Bà', 'Ông/Bà', 'Anh', 'Chị', 'Quý Đối tác', 'Tự do'] as const;
 const INVITER_ROLE_OPTIONS = ['lãnh đạo', 'Ban phụng sự', 'Chủ tịch', 'Giám đốc', 'Không kèm chức danh'] as const;
@@ -45,7 +44,8 @@ interface StatusNotice {
 export default function App() {
   const isZaloTest = window.location.pathname.replace(/\/+$/, '') === '/zalo-test';
   const isHttpDownload = window.location.pathname.replace(/\/+$/, '') === '/zalo-download';
-  const isZaloShare = window.location.pathname.replace(/\/+$/, '') === '/zalo-share';
+  // Hai route thử cũ giữ nguyên nút tải riêng của chúng.
+  const isLegacyTrial = isZaloTest || isHttpDownload;
   const [zaloInvitation, setZaloInvitation] = useState<PreparedInvitation | null>(null);
   const [preparedZalo, setPreparedZalo] = useState<{
     payload: InvitationPayload;
@@ -163,12 +163,7 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const draw = () => renderInvitationToCanvas(canvas, activePayload);
-    // Route thử chờ đủ chữ tiếng Việt; các route khác giữ nguyên cách vẽ đã phát hành.
-    const drawing = isZaloShare
-      ? loadInvitationFonts(activePayload).then(() => (cancelled ? undefined : draw()))
-      : draw();
-    drawing
+    renderInvitationToCanvas(canvas, activePayload)
       .then(() => {
         if (!cancelled) setTemplateReady(true);
       })
@@ -184,7 +179,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activePayload, isZaloShare]);
+  }, [activePayload]);
 
   const showTempNotice = (kind: StatusNotice['kind'], message: string) => {
     setNotice({ kind, message });
@@ -342,7 +337,7 @@ export default function App() {
   const downloadButton = (
     <button
       type="button"
-      className={`btn ${isZaloShare ? 'btn-secondary' : 'btn-primary'}`}
+      className={`btn ${isLegacyTrial ? 'btn-primary' : 'btn-secondary'}`}
       onClick={handleDownloadSingle}
       disabled={busy || !templateReady || ((isZaloTest || isHttpDownload) && !zaloReady)}
     >
@@ -350,25 +345,13 @@ export default function App() {
       {busy ? (isZaloTest ? 'Đang mở...' : 'Đang xuất ảnh...') : (isZaloTest || isHttpDownload) && !zaloReady ? 'Đang chuẩn bị ảnh...' : 'Tải Thiệp Mời'}
     </button>
   );
-  const copyButton = !isMobile && (
-    <button
-      type="button"
-      className={`btn ${isZaloShare ? 'btn-primary' : 'btn-secondary'}`}
-      onClick={handleCopyImage}
-      disabled={busy || !templateReady}
-    >
-      <Copy size={16} />
-      Sao chép ảnh để gửi Zalo
-    </button>
-  );
-
   return (
     <>
     {zaloInvitation && (
       <ZaloSaveView
         invitation={zaloInvitation}
-        actionLabel={isZaloShare ? 'Chia sẻ ảnh qua Zalo' : 'Tải Thiệp Mời'}
-        openInBrowserPath={isZaloShare ? '/zalo-share/' : undefined}
+        actionLabel={isLegacyTrial ? 'Tải Thiệp Mời' : 'Chia sẻ ảnh qua Zalo'}
+        openInBrowserPath={isLegacyTrial ? undefined : '/'}
         onClose={() => setZaloInvitation(null)}
       />
     )}
@@ -388,12 +371,6 @@ export default function App() {
       {isHttpDownload && <p className="zalo-test-banner">
         Thử tải trong Zalo · Bấm Tải Thiệp Mời để yêu cầu tải file JPG từ server.
         Ảnh được gửi tới server để trả về file, không lưu trữ lâu dài. Kiểm tra mục Tải xuống sau khi tải.
-      </p>}
-
-      {isZaloShare && <p className="zalo-test-banner">
-        Bản thử chia sẻ ảnh qua Zalo · {isMobile
-          ? 'Bấm Chia sẻ ảnh qua Zalo, chọn Zalo trong bảng chia sẻ rồi chọn người nhận. Hoặc bấm Sao chép ảnh rồi thử dán vào Zalo.'
-          : 'Bấm Chia sẻ ảnh qua Zalo để sao chép ảnh và mở Zalo, rồi dán ảnh cho người nhận.'}
       </p>}
 
       <main className="workspace-grid">
@@ -541,24 +518,35 @@ export default function App() {
               <div className="actions-stack">
                 {mode === 'single' ? (
                   <>
-                    {isZaloShare ? (
+                    {isLegacyTrial ? (
                       <>
-                        {copyButton}
+                        {downloadButton}
+                        {!isMobile && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={handleCopyImage}
+                            disabled={busy || !templateReady}
+                          >
+                            <Copy size={16} />
+                            Sao chép ảnh để gửi Zalo
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <ZaloCopyButton
+                          payload={activePayload}
+                          isMobile={isMobile}
+                          disabled={busy || !templateReady}
+                        />
                         <ZaloShareButton
                           payload={activePayload}
                           isMobile={isMobile}
                           disabled={busy || !templateReady}
                           onShareUnavailable={setZaloInvitation}
                         />
-                        {isMobile && (
-                          <ZaloCopyButton payload={activePayload} disabled={busy || !templateReady} />
-                        )}
                         {downloadButton}
-                      </>
-                    ) : (
-                      <>
-                        {downloadButton}
-                        {copyButton}
                       </>
                     )}
                     <button type="button" className="btn btn-ghost" onClick={handleReset} disabled={busy}>

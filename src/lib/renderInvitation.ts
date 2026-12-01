@@ -9,9 +9,61 @@ export interface InvitationPayload {
   inviterName: string;
 }
 
+const TEMPLATE_HEIGHT = 2048;
+/** Hàng nền trống giữa khung địa điểm và hình thoi phía trên chữ ký; phôi được nới ra tại đây. */
+const HIGHLIGHTS_CUT_Y = 1552;
+const HIGHLIGHTS_PANEL = { x: 87, y: 1559, width: 1195, height: 200, radius: 26 } as const;
+/** Chiều cao dải + 14px, bằng khoảng cách giữa các khung có sẵn trên phôi. */
+const HIGHLIGHTS_EXTRA_HEIGHT = HIGHLIGHTS_PANEL.height + 14;
+
 export const CANVAS_WIDTH = 1368;
-export const CANVAS_HEIGHT = 2048;
+export const CANVAS_HEIGHT = TEMPLATE_HEIGHT + HIGHLIGHTS_EXTRA_HEIGHT;
 export const TEMPLATE_SRC = '/thiep-moi-template.png?v=2';
+
+interface EventHighlight {
+  value: string;
+  label: readonly [string, string];
+  /** Nét icon Lucide (khung 24×24), cùng kiểu với icon lịch và đồng hồ trên phôi. */
+  iconPaths: readonly string[];
+}
+
+const EVENT_HIGHLIGHTS: readonly EventHighlight[] = [
+  {
+    value: '1000+',
+    label: ['Lượt giao lưu', 'khách mời'],
+    iconPaths: [
+      'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+      'M13 7a4 4 0 1 1-8 0a4 4 0 1 1 8 0Z',
+      'M22 21v-2a4 4 0 0 0-3-3.87',
+      'M16 3.13a4 4 0 0 1 0 7.75',
+    ],
+  },
+  {
+    value: '300',
+    label: ['Lãnh đạo cộng đồng', 'được vinh danh'],
+    iconPaths: [
+      'M6 9H4.5a2.5 2.5 0 0 1 0-5H6',
+      'M18 9h1.5a2.5 2.5 0 0 0 0-5H18',
+      'M4 22h16',
+      'M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22',
+      'M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22',
+      'M18 2H6v7a6 6 0 0 0 12 0V2Z',
+    ],
+  },
+  {
+    value: '40',
+    label: ['Gian hàng', 'giao thương – kết nối'],
+    iconPaths: [
+      'm2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7',
+      'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8',
+      'M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4',
+      'M2 7h20',
+      'M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7',
+    ],
+  },
+];
+
+const SUPPORT_LINE = 'Hỗ trợ qua Zalo: 0912.880.330';
 
 let cachedTemplatePromise: Promise<HTMLImageElement> | null = null;
 
@@ -144,18 +196,130 @@ function drawTrackedText(
   return totalW;
 }
 
+/** Nới phôi để có chỗ cho dải điểm nhấn mà không thu nhỏ hay che nội dung có sẵn. */
+function drawExtendedTemplate(ctx: CanvasRenderingContext2D, template: HTMLImageElement): void {
+  const cut = HIGHLIGHTS_CUT_Y;
+  const extra = HIGHLIGHTS_EXTRA_HEIGHT;
+  const rest = TEMPLATE_HEIGHT - cut;
+  ctx.drawImage(template, 0, 0, CANVAS_WIDTH, cut, 0, 0, CANVAS_WIDTH, cut);
+  ctx.drawImage(template, 0, cut, CANVAS_WIDTH, 1, 0, cut, CANVAS_WIDTH, extra);
+  ctx.drawImage(template, 0, cut, CANVAS_WIDTH, rest, 0, cut + extra, CANVAS_WIDTH, rest);
+}
+
+function drawEventHighlights(ctx: CanvasRenderingContext2D): void {
+  const serifFont = `'Lora', Georgia, 'Times New Roman', serif`;
+  const { x, y, width, height, radius } = HIGHLIGHTS_PANEL;
+  const columnWidth = width / EVENT_HIGHLIGHTS.length;
+  const iconSize = 66;
+  const iconGap = 18;
+  const valueY = y + 60;
+
+  ctx.save();
+
+  // Màu nền, viền và vạch chia lấy theo ba khung ngày, giờ, địa điểm trên phôi.
+  const fill = ctx.createLinearGradient(x, y, x + width, y);
+  fill.addColorStop(0, '#FDF2DB');
+  fill.addColorStop(0.18, '#FEFAF2');
+  fill.addColorStop(0.6, '#FEFAF2');
+  fill.addColorStop(1, '#FDF0D5');
+  const border = ctx.createLinearGradient(x, y, x + width, y);
+  border.addColorStop(0, '#DDA646');
+  border.addColorStop(0.5, '#E9C673');
+  border.addColorStop(1, '#DDA646');
+
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, height, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 231, 155, 0.6)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+
+  // Ba cột dùng chung một cỡ nhãn, theo nhãn dài nhất.
+  const labelSize = Math.min(
+    ...EVENT_HIGHLIGHTS.flatMap(({ label }) => label).map((line) =>
+      fitTextSize(ctx, line, 600, serifFont, 33, 24, columnWidth - 64),
+    ),
+  );
+
+  EVENT_HIGHLIGHTS.forEach(({ value, label, iconPaths }, index) => {
+    const columnX = x + columnWidth * index;
+    const columnCenter = columnX + columnWidth / 2;
+
+    if (index > 0) {
+      const divider = ctx.createLinearGradient(0, y + 34, 0, y + height - 34);
+      divider.addColorStop(0, '#E8AD2F');
+      divider.addColorStop(0.45, '#FBDB68');
+      divider.addColorStop(1, '#CB851C');
+      ctx.fillStyle = divider;
+      ctx.beginPath();
+      ctx.roundRect(columnX - 2, y + 34, 4, height - 68, 2);
+      ctx.fill();
+    }
+
+    // Icon và con số được căn giữa như một cụm.
+    ctx.font = `700 84px ${serifFont}`;
+    const valueWidth = ctx.measureText(value).width;
+    const groupX = columnCenter - (iconSize + iconGap + valueWidth) / 2;
+
+    ctx.save();
+    ctx.translate(groupX, valueY - iconSize / 2);
+    ctx.scale(iconSize / 24, iconSize / 24);
+    ctx.strokeStyle = '#000E2F';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    iconPaths.forEach((path) => ctx.stroke(new Path2D(path)));
+    ctx.restore();
+
+    ctx.fillStyle = '#000E2F';
+    ctx.textAlign = 'left';
+    // Căn theo chiều cao thật của chữ số để số thẳng hàng với tâm icon.
+    ctx.textBaseline = 'alphabetic';
+    const digits = ctx.measureText('0');
+    const baseline =
+      valueY + (digits.actualBoundingBoxAscent - digits.actualBoundingBoxDescent) / 2;
+    ctx.fillText(value, groupX + iconSize + iconGap, baseline);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${labelSize}px ${serifFont}`;
+    ctx.fillText(label[0], columnCenter, y + 127);
+    ctx.fillText(label[1], columnCenter, y + 167);
+  });
+
+  ctx.restore();
+}
+
+/**
+ * Google Fonts tách font theo bộ ký tự. Không truyền chữ thật thì trình duyệt chỉ tải bộ Latin,
+ * nên ảnh có thể được vẽ khi các chữ như "ễ", "ươ" còn dùng font thay thế.
+ */
+async function loadInvitationFonts(payload: InvitationPayload): Promise<void> {
+  if (typeof document === 'undefined' || !document.fonts) return;
+  const { honorificLine, mainName } = splitRecipientParts(
+    payload.recipientHonorific,
+    payload.recipientName,
+  );
+  const bodyText = [...formatInviterLines(payload.inviterRole, payload.inviterName), SUPPORT_LINE];
+  await Promise.allSettled([
+    document.fonts.load('700 26px "Be Vietnam Pro"', `TRÂN TRỌNG KÍNH MỜI ${honorificLine.toUpperCase()}`),
+    document.fonts.load('600 32px "Be Vietnam Pro"', bodyText.join(' ')),
+    document.fonts.load('400 96px "Great Vibes"', mainName),
+    document.fonts.load('700 84px "Lora"', EVENT_HIGHLIGHTS.map(({ value }) => value).join(' ')),
+    document.fonts.load('600 33px "Lora"', EVENT_HIGHLIGHTS.flatMap(({ label }) => label).join(' ')),
+  ]);
+  await document.fonts.ready;
+}
+
 export async function renderInvitationToCanvas(
   canvas: HTMLCanvasElement,
   payload: InvitationPayload,
 ): Promise<void> {
-  if (typeof document !== 'undefined' && document.fonts) {
-    await Promise.allSettled([
-      document.fonts.load('700 28px "Be Vietnam Pro"'),
-      document.fonts.load('600 32px "Be Vietnam Pro"'),
-      document.fonts.load('400 96px "Great Vibes"'),
-    ]);
-    await document.fonts.ready;
-  }
+  await loadInvitationFonts(payload);
 
   const templateImg = await loadTemplateImage();
   if (canvas.width !== CANVAS_WIDTH) canvas.width = CANVAS_WIDTH;
@@ -165,7 +329,7 @@ export async function renderInvitationToCanvas(
   if (!ctx) return;
 
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  ctx.drawImage(templateImg, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  drawExtendedTemplate(ctx, templateImg);
 
   const cx = CANVAS_WIDTH / 2;
   const sansFont = `'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif`;
@@ -281,17 +445,17 @@ export async function renderInvitationToCanvas(
   ctx.fillText(line2, cx, hasHonorific ? 1142 : 1134);
   ctx.restore();
 
+  // 5. Ba điểm nhấn của chương trình, ngay dưới khung địa điểm
+  drawEventHighlights(ctx);
+
   // Contact line belongs to the artwork, so preview, individual exports and ZIP match.
+  // It sits in the clear band between the stamp and the gold wave, so it covers neither.
   ctx.save();
-  ctx.fillStyle = 'rgba(8, 24, 57, 0.9)';
-  ctx.beginPath();
-  ctx.roundRect(cx - 248, 1978, 496, 54, 27);
-  ctx.fill();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `600 28px ${sansFont}`;
-  ctx.fillStyle = '#fff3ce';
-  ctx.fillText('Hỗ trợ qua Zalo: 0912.880.330', cx, 2005);
+  ctx.fillStyle = '#0B1A3D';
+  ctx.fillText(SUPPORT_LINE, cx, CANVAS_HEIGHT - 106);
   ctx.restore();
 }
 

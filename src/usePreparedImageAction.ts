@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadInvitationFonts } from './lib/invitationFonts';
 import { renderInvitationToBlob, type InvitationPayload } from './lib/renderInvitation';
 
 const PREPARE_DELAY_MS = 300;
@@ -33,8 +32,7 @@ export function usePreparedImageAction<Status extends string>({ payload, mimeTyp
     setStatus(null);
     setFailedPayload(null);
     const timer = window.setTimeout(() => {
-      loadInvitationFonts(payload)
-        .then(() => renderInvitationToBlob(payload, mimeType, 0.95))
+      renderInvitationToBlob(payload, mimeType, 0.95)
         .then((blob) => { if (!cancelled) setPrepared({ payload, blob }); })
         .catch(() => { if (!cancelled) setFailedPayload(payload); });
     }, PREPARE_DELAY_MS);
