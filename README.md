@@ -45,6 +45,7 @@ Mở trình duyệt tại: `http://localhost:3005`
   - Máy tính: sao chép PNG rồi gọi `zalo://`. Không sao chép được thì tải PNG; Zalo không mở thì có link Zalo Web.
 - Mở `/` trong Zalo/Facebook vẫn hiện màn hình mở trình duyệt ngoài.
 - `src/lib/canvasPolyfill.ts` bổ sung `roundRect` cho Safari/iOS trước 16 và Chrome/WebView trước 99; thiếu hàm này thì thiệp không vẽ được.
+- Font nằm trong `src/assets/fonts` và khai báo ở `src/fonts.css`; trang không tải font từ Google. Đổi font trên thiệp thì thêm file, khai báo và giấy phép (`public/licenses`).
 - Trước khi vẽ, thiệp chờ đủ bộ ký tự tiếng Việt để mạng chậm không làm sai font trong ảnh gửi đi.
 - Chia sẻ và sao chép ảnh chỉ chạy trên HTTPS hoặc `localhost`.
 
